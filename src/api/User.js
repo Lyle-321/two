@@ -1,5 +1,24 @@
 import request from '@/utils/request'
 
+// 用户注册接口
+export const register = (data) => {
+  return request({
+    url: '/register',
+    method: 'post',
+    data: data
+  })
+}
+
+// 用户登录接口
+export const login = (data, options = {}) => {
+  return request({
+    url: '/login',
+    method: 'post',
+    data: data,
+    params: options.params
+  })
+}
+
 
 
 // 获取用户分页列表

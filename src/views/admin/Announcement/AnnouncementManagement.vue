@@ -17,7 +17,7 @@ const remind = ref()
 
 
 // 资讯中心数据
-const news = reactive({})
+const news = ref([])
 
 // 获取所有广告数据
 const getall = async () => {
@@ -25,7 +25,7 @@ const getall = async () => {
   console.log(res)
   //筛选首页轮播图
   banners.value = res.data.filter(item => item.position === '首页')
-  // console.log(banners.value)
+  console.log('首页轮播图',banners.value)
   //筛选品牌广告
   announcements.value = res.data.filter(item => item.position === '品牌页')
   // console.log(announcements.value)
@@ -39,9 +39,11 @@ const getall = async () => {
   remind.value = announcements.value.filter(item => item.title === '品牌页广告3')
   // console.log(remind.value)
   //筛选资讯中心
-  news.value = res.data.filter(item => item.position === '资讯中心')
-  // console.log(news.value)
+  news.value = res.data.filter(item => item.position === '资讯页')
+  console.log('资讯页',news.value)
 }
+
+
 
 const dialogComRef = ref(null)
 
@@ -68,7 +70,7 @@ const openEditDialog = (row) => {
             <div v-for="banner in banners" :key="banner.id" class="banner-item">
               <div class="banner-image-wrapper">
                 <img
-                  :src="banner.linkUrl"
+                  :src="banner.imageUrl"
                   class="banner-image"
                 />
               </div>
@@ -103,7 +105,7 @@ const openEditDialog = (row) => {
             <div class="announcement-content">
               <div class="announcement-image-wrapper">
                 <img
-                  :src="item.linkUrl"
+                  :src="item.imageUrl"
                   alt="王殿公告"
                   class="announcement-image"
                 />
@@ -133,7 +135,7 @@ const openEditDialog = (row) => {
             <div class="announcement-content">
               <div class="announcement-image-wrapper">
                 <img
-                  :src="item.linkUrl"
+                  :src="item.imageUrl"
                   alt="百姓粽公告"
                   class="announcement-image"
                 />
@@ -163,7 +165,7 @@ const openEditDialog = (row) => {
             <div class="announcement-content">
               <div class="announcement-image-wrapper">
                 <img
-                  :src="item.linkUrl"
+                  :src="item.imageUrl"
                   alt="铭记家点心公告"
                   class="announcement-image"
                 />
@@ -172,7 +174,7 @@ const openEditDialog = (row) => {
                 <el-button
                   size="small"
                   type="primary"
-                  @click="openEditDialog()"
+                  @click="openEditDialog(item)"
                   >编辑</el-button
                 >
                 <el-button
@@ -194,7 +196,7 @@ const openEditDialog = (row) => {
           <div class="news-item">
             <div class="news-content">
               <div class="news-image-wrapper">
-                <img :src="news.imageUrl" alt="资讯中心" class="news-image" />
+                <img :src="item.imageUrl" alt="资讯中心" class="news-image" />    
               </div>
               <div class="news-actions">
                 <el-button size="small" type="primary" @click="openEditDialog(item)"

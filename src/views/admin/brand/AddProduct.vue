@@ -2,7 +2,7 @@
   <div class="product-detail-container">
     <div class="pagehead">
       <h2 class="page-title">添加产品</h2>
-      <el-button type="primary" @click="handleBackClick">返回</el-button>      
+      <el-button type="primary" @click="router.back()">返回</el-button>      
     </div>
     <!-- 表单区域 -->
     <el-form
@@ -25,6 +25,25 @@
             placeholder="请输入产品名称"
             clearable
           />
+        </el-form-item>
+        <el-form-item label="封面图片" prop="image">
+          <el-upload
+            class="cover-upload"
+            :auto-upload="false"
+            list-type="picture-card"
+            :limit="1"
+            :on-change="handleImageChange"
+            accept="image/*"
+          >
+            <el-icon><Plus /></el-icon>
+            <template #file="{ file }">
+              <img :src="file.url" class="cover-preview" />
+              <div class="cover-upload-actions">
+                <el-icon class="cover-upload-action" @click="handleImageRemove(file)"><Delete /></el-icon>
+              </div>
+            </template>
+          </el-upload>
+          <div class="upload-tip">请上传产品封面图片，建议尺寸1:1，不超过2MB</div>
         </el-form-item>
         <el-form-item label="产品描述" prop="description">
           <el-input
@@ -86,6 +105,7 @@
 <script setup>
 import { ref, reactive, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Plus, Delete } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
@@ -98,6 +118,7 @@ const mode = 'default' // or 'simple'
 // 产品表单数据
 const productForm = reactive({
   name: '',
+  image: '',
   description: '',
   category: '',
   content: ''
@@ -108,6 +129,9 @@ const formRules = reactive({
   name: [
     { required: true, message: '请输入产品名称', trigger: 'blur' },
     { min: 2, max: 50, message: '产品名称长度在2到50个字符之间', trigger: 'blur' }
+  ],
+  image: [
+    { required: true, message: '请上传产品封面图片', trigger: 'change' }
   ],
   description: [
     { required: true, message: '请输入产品描述', trigger: 'blur' },
@@ -157,6 +181,22 @@ const editorConfig = {
 // 编辑器创建完成时的回调
 const handleCreated = (editor) => {
   editorRef.value = editor
+}
+
+// 处理图片变化
+const handleImageChange = (file) => {
+  // 使用FileReader预览图片
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    file.url = e.target.result
+    productForm.image = e.target.result // 存储图片的base64数据
+  }
+  reader.readAsDataURL(file.raw)
+}
+
+// 处理图片移除
+const handleImageRemove = (file) => {
+  productForm.image = ''
 }
 
 // 提交表单
@@ -262,6 +302,56 @@ onUnmounted(() => {
     overflow-y: auto;
   }
   
+  /* 封面图片上传样式 */
+  .cover-upload {
+    width: 150px;
+    height: 150px;
+  }
+  
+  .cover-upload :deep(.el-upload) {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .cover-upload :deep(.el-upload-dragger) {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  .cover-upload :deep(.el-upload--picture-card) {
+    width: 100%;
+    height: 100%;
+  }
+  
+  .cover-preview {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  
+  .cover-upload-actions {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    color: white;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 30px;
+    cursor: pointer;
+  }
+  
+  .upload-tip {
+    margin-top: 10px;
+    color: #909399;
+    font-size: 12px;
+  }
+
   /* 确保编辑器正确显示 */
   .w-e-toolbar {
     padding: 8px;

@@ -1,7 +1,6 @@
 <script setup>
 import {ref} from 'vue'
-import { updateProductClassification,addProductClassification,deleteProductClassification,getProductClassificationPage } from '@/api/Product'
-
+import { getProductClassificationPage, addProductClassification, updateProductClassification, deleteProductClassification } from '@/api/Product'
 //分类列表
 const categoryList = ref([])
 
@@ -21,32 +20,131 @@ const closeDialog = () => {
   editingCategory.value = null
 }
 
+// 搜索参数
+const searchKeyword = ref('')
+const selectedBrand = ref('')
+
 // 分页
 const page = ref({
   pageNum: 1,//当前页码
-  pageSize: 20,//每页显示条数
-
+  pageSize: 20//每页显示条数
 })
-// 总数
-const total = ref({})
-// 当前页码
-const pageCurrent = ref({})
+// 总条数
+const total = ref(0)
+const background = ref(true)
 
+// 处理页面大小变化
+const handleSizeChange = (newSize) => {
+  page.value.pageSize = newSize
+  getCategoryList()
+}
 
+// 处理页码变化
+const handleCurrentChange = (newCurrent) => {
+  page.value.pageNum = newCurrent
+  getCategoryList()
+}
 
+// 处理搜索
+const handleSearch = () => {
+  page.value.pageNum = 1
+  getCategoryList()
+}
 
+// 获取分类列表
 const getCategoryList = async () => {
   try {
-    // const res = await getProductClassification()
-    const res = await getProductClassificationPage(page.value.pageNum, page.value.pageSize)
-    categoryList.value = res.data
-    total.value = res.data.total
-    pageCurrent.value = res.data.current
+    loading.value = true
+    const params = {
+      ...page.value
+    }
+    
+    if (searchKeyword.value.trim()) {
+      params.name = searchKeyword.value.trim()
+    }
+    // 同时考虑selectedBrand和formData.brandId，优先使用selectedBrand
+    const brandValue = selectedBrand.value || formData.value.brandId
+    if (brandValue) {
+      params.brandId = brandValue
+    }
+    
+    const res = await getProductClassificationPage(params)
     console.log('获取分类列表成功:', res)
+    categoryList.value = res.data || { records: [] }
+    total.value = res.data?.total || 0
   } catch (error) {
     console.error('获取分类列表失败:', error)
+    categoryList.value = { records: [] }
+  } finally {
+    loading.value = false
   }
 }
+
+const text = ref({
+  pageNum: 1,
+  pageSize: 20,
+  brandId: 1
+})
+const test = async () => {
+  const res = await getProductClassificationPage(text.value)
+  console.log('测试:', res)
+}
+test()
+// 删除分类
+const onDelChannel = async (row) => {
+  console.log('删除分类:', row)
+  try {
+    if (confirm(`确定要删除分类"${row.name}"吗？`)) {
+      loading.value = true
+      // 调用删除API
+      await deleteProductClassification(row.id)
+      console.log('分类删除成功')
+      alert('分类删除成功')
+      getCategoryList()
+    }
+  } catch (error) {
+    console.error('删除分类失败:', error)
+    alert('删除分类失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 保存分类
+const saveCategory = async () => {
+  if (!formData.value.name.trim()) {
+    alert('请输入分类名称')
+    return
+  }
+  
+  try {
+    loading.value = true
+    
+    if (editingCategory.value) {
+      // 更新分类
+      await updateProductClassification(formData.value)
+      console.log('分类更新成功')
+      alert('分类更新成功')
+    } else {
+      // 添加分类
+      await addProductClassification(formData.value)
+      console.log('分类添加成功')
+      alert('分类添加成功')
+    }
+    
+    closeDialog()
+    getCategoryList()
+  } catch (error) {
+    console.error('保存分类失败:', error)
+    alert('保存分类失败，请重试')
+  } finally {
+    loading.value = false
+  }
+}
+
+// 初始化加载数据
+getCategoryList()
+
 
 // 打开编辑弹窗并回显数据
 const onEditChannel = (row) => {
@@ -60,68 +158,8 @@ const onEditChannel = (row) => {
   showAddDialog.value = true
 }
 
-// 删除分类
-const onDelChannel = async (row) => {
-  console.log('删除分类:', row)
-  try {
-    // 使用confirm对话框确认删除
-    if (confirm(`确定要删除分类"${row.name}"吗？`)) {
-      loading.value = true
-      // 调用删除API
-      const res = await deleteProductClassification(row.id)
-      console.log('删除分类成功:', res)
-      alert('分类删除成功')
-      // 重新加载分类列表
-      getCategoryList()
-    }
-  } catch (error) {
-    console.error('删除分类失败:', error)
-    alert('删除分类失败，请重试')
-  } finally {
-    loading.value = false
-  }
-}
 
-// 保存分类
-const saveCategory = async () => {
-  // 表单验证
-  if (!formData.value.name.trim()) {
-    alert('请输入分类名称')
-    return
-  }
-  
-  loading.value = true
-  try {
-    console.log('保存分类:', formData.value)
-    // 区分新增和编辑操作
-    if (editingCategory.value) {
-      // 编辑操作 - 调用更新API
-      const res = await updateProductClassification(formData.value)
-      console.log('更新分类成功:', res)
-      alert('分类更新成功')
-    } else {
-      // 新增操作 - 调用新增API
-      const res = await addProductClassification(formData.value)
-      console.log('新增分类成功:', res)
-      alert('分类添加成功')
-    }
-    
-    // 关闭弹窗并重置表单
-    showAddDialog.value = false
-    // 重置表单
-    formData.value = { name: '', brandId: '' }
-    editingCategory.value = null
-    // 重新加载分类列表
-    getCategoryList()
-  } catch (error) {
-    console.error('保存分类失败:', error)
-    alert('保存分类失败，请重试')
-  } finally {
-    loading.value = false
-  }
-}
 
-getCategoryList()
 </script>
 
 <template>
@@ -131,19 +169,14 @@ getCategoryList()
     <!-- 上面盒子：分类筛选和添加分类按钮 -->
     <div class="filter-box">
       <div class="filter-section">
-        <el-input 
-          v-model="searchKeyword" 
-          placeholder="请输入分类名称搜索" 
-          clearable 
-          prefix-icon="el-icon-search"
-          class="search-input"
-        />
         <el-select 
           v-model="selectedBrand" 
           placeholder="选择分类品牌" 
           clearable
           class="brand-select"
+          @change="handleSearch"
         >
+          <el-option label="所有品牌" value="" />
           <el-option label="王殿" value="1" />
           <el-option label="百姓粽" value="2" />
           <el-option label="铭记家点心" value="3" />
@@ -158,10 +191,10 @@ getCategoryList()
     
     <!-- 下面盒子：分类表单 -->
     <div class="table-box" >
-      <el-table :data="categoryList.records"  style="width: 100%" fit>
-        <el-table-column prop="id" label="分类ID" width="80" />
-        <el-table-column prop="name" label="分类名字" min-width="50" />
-        <el-table-column prop="brandId" label="分类品牌" min-width="80">
+      <el-table :data="categoryList.records ? [...categoryList.records].reverse() : []"  style="width: 100%" fit>
+        <el-table-column prop="id" label="分类ID" width="100" />
+        <el-table-column prop="name" label="分类名字" min-width="120" />
+        <el-table-column prop="brandId" label="分类品牌" min-width="120">
           <template #default="{ row }">
             <span v-if="row.brandId === 1 || row.brandId === '1'">王殿</span>
             <span v-else-if="row.brandId === 2 || row.brandId === '2'">百姓粽</span>
@@ -206,18 +239,18 @@ getCategoryList()
         <el-button type="primary" @click="saveCategory" :loading="loading">确定</el-button>
       </template>
     </el-dialog>
-    <!-- <el-pagination
-      v-model:current-page="page.value.pageNum"
-      v-model:page-size="page.value.pageSize"
+    <div class="pagination-section">
+     <el-pagination
+      v-model:current-page="page.pageNum"
+      v-model:page-size="page.pageSize"
       :page-sizes="[10, 20, 30, 40]"
-      :size="size"
-      :disabled="disabled"
       :background="background"
       layout="total, sizes, prev, pager, next, jumper"
       :total="total"
       @size-change="handleSizeChange"
       @current-change="handleCurrentChange"
-    /> -->
+    />
+    </div>
   </div>
 </template>
 
@@ -267,8 +300,10 @@ h1 {
   background: #fff;
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  padding: 1px;
+  padding: 15px;
   box-sizing: border-box;
+  overflow-x: auto; /* 添加水平滚动条 */
+  margin-bottom: 20px;
 }
 
 /* 分页部分样式 */

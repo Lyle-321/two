@@ -15,34 +15,28 @@ const banners = ref([
   { id: 1, image: '@/assets/fotiaoq.jpg', title: '加载中...', description: '', linkUrl: '' },
 ])
 
+// 获取轮播图
+const getbanner = async () => {
+  try {
+    const res = await getAllAdvertisements()
+    // 过滤首页轮播图并处理数据格式，特别是清理反引号
+    banners.value = res.data
+      .filter((item) => item.position === '首页')
+      .map(item => ({
+        ...item,
+        imageUrl: item.imageUrl ? item.imageUrl.replace(/`/g, '').trim() : '',
+        linkUrl: item.linkUrl ? item.linkUrl.replace(/`/g, '').trim() : ''
+      }))
+    console.log('首页轮播图数据:', banners.value)
+  } catch (error) {
+    console.error('获取轮播图失败:', error)
+  }
+}
+
 // 合并onMounted钩子，避免重复
 onMounted(async () => {
-  // 加载广告数据
-  try {
-    const response = await getAllAdvertisements()
-    if (response.code === '200' && response.data && response.data.length > 0) {
-      // 筛选首页轮播图并转换数据格式
-
-      const homeBanners = response.data
-        .filter((item) => item.position === '首页')
-        .map((item) => ({
-          id: item.id,
-          title: item.title || '轮播图',
-          description: item.content || '',
-          linkUrl: item.linkUrl ? item.linkUrl.replace(/`/g, '') : '', // 去除可能的反引号
-          // API返回的数据没有图片，使用默认图片
-          image: `@/assets/${item.id <= 3 ? ['fotiaoq.jpg', 'zongzi.jpg', 'ping.jpg'][item.id - 1] : 'fotiaoq.jpg'}`,
-        }))
-
-      // 如果有首页轮播图数据，则更新，否则保留默认数据
-      if (homeBanners.length > 0) {
-        banners.value = homeBanners
-      }
-      console.log('首页轮播图数据:', banners.value)
-    }
-  } catch (error) {
-    console.error('获取广告数据失败:', error)
-  }
+  // 加载广告数据 - 直接调用getbanner方法
+  await getbanner()
 
   // 初始化Bootstrap轮播图
   setTimeout(() => {
@@ -243,9 +237,18 @@ const handleTabClick = (index) => {
           :class="{ active: index === 0 }"
         >
           <a v-if="banner.linkUrl" :href="banner.linkUrl" target="_blank" class="carousel-link">
-            <img :src="banner.image" class="d-block w-100" :alt="banner.title" />
+            <img 
+              :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`" 
+              class="d-block w-100" 
+              :alt="banner.title" 
+            />
           </a>
-          <img v-else :src="banner.image" class="d-block w-100" :alt="banner.title" />
+          <img 
+            v-else 
+            :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`" 
+            class="d-block w-100" 
+            :alt="banner.title" 
+          />
           <div class="carousel-caption d-none d-md-block">
             <h5>{{ banner.title }}</h5>
             <p>{{ banner.description }}</p>

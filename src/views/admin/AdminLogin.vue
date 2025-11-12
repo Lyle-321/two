@@ -1,4 +1,83 @@
-<script setup></script>
+<script setup>
+import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { login } from '@/api/User.js'
+
+const router = useRouter()
+
+// 登录表单数据
+const loginForm = reactive({
+  username: '',
+  password: '',
+  rememberMe: false
+})
+
+// 错误信息
+const errors = reactive({
+  username: '',
+  password: ''
+})
+
+// 加载状态
+const isLoading = ref(false)
+
+// 验证表单
+const validateForm = () => {
+  let isValid = true
+  
+  // 清空错误信息
+  errors.username = ''
+  errors.password = ''
+  
+  // 验证用户名
+  if (!loginForm.username.trim()) {
+    errors.username = '请输入管理员账号'
+    isValid = false
+  }
+  
+  // 验证密码
+  if (!loginForm.password.trim()) {
+    errors.password = '请输入密码'
+    isValid = false
+  }
+  
+  return isValid
+}
+
+// 处理登录
+const handleLogin = async () => {
+  if (!validateForm()) {
+    return
+  }
+  
+  isLoading.value = true
+  
+  try {
+    const response = await login({
+      username: loginForm.username,
+      password: loginForm.password
+    }, {
+      params: {
+        mangerLogin: true
+      }
+    })
+    
+    // 登录成功处理
+    ElMessage.success('登录成功')
+    
+    // 存储token
+    localStorage.setItem('token', response.data.token)
+    
+    // 跳转到管理后台首页
+    router.push('/AdminHome')
+  } catch (error) {
+    ElMessage.error(error.response?.data?.message || '登录失败，请检查账号密码')
+  } finally {
+    isLoading.value = false
+  }
+}
+</script>
 
 <template>
   <div class="login-page">
@@ -16,12 +95,12 @@
           <p class="login-subtitle">请输入您的账号和密码</p>
         </div>
 
-        <form class="login-form">
+        <form class="login-form" @submit.prevent="handleLogin">
           <div class="form-group">
             <label for="username" class="form-label">账号</label>
             <div class="input-wrapper">
               <i class="input-icon"><img src="@/assets/adminimg/count.svg" alt="" /></i>
-              <input type="text" id="username" class="form-input" placeholder="请输入管理员账号" />
+              <input type="text" id="username" class="form-input" placeholder="请输入管理员账号" v-model="loginForm.username" :class="{ error: errors.username }" />
             </div>
           </div>
 
@@ -29,18 +108,20 @@
             <label for="password" class="form-label">密码</label>
             <div class="input-wrapper">
               <i class="input-icon"><img src="@/assets/adminimg/password.svg" alt="" /></i>
-              <input type="password" id="password" class="form-input" placeholder="请输入密码" />
+              <input type="password" id="password" class="form-input" placeholder="请输入密码" v-model="loginForm.password" :class="{ error: errors.password }" />
             </div>
           </div>
 
           <div class="form-options">
             <label class="remember-me">
-              <input type="checkbox" class="checkbox" />
+              <input type="checkbox" class="checkbox" v-model="loginForm.rememberMe" />
               <span class="checkbox-label">记住我</span>
             </label>
           </div>
 
-          <button type="submit" class="login-button">登录</button>
+          <button type="submit" class="login-button" :disabled="isLoading">
+            {{ isLoading ? '登录中...' : '登录' }}
+          </button>
         </form>
 
         <div class="login-footer">
@@ -186,6 +267,10 @@
   border-color: #667eea;
   background-color: white;
   box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.form-input.error {
+  border-color: #f56c6c;
 }
 
 .form-input::placeholder {

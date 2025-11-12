@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
+import { login, register } from '@/api/User'
 
 const router = useRouter()
 
@@ -12,27 +13,25 @@ const isSubmitting = ref(false)
 
 // 登录表单数据
 const loginForm = reactive({
-  phone: '',
+  username: '',
   password: '',
   remember: false,
 })
 
 // 注册表单数据
 const registerForm = reactive({
-  phone: '',
+  username: '',
   password: '',
   confirmPassword: '',
-  agree: false,
 })
 
 // 错误信息
 const errors = reactive({
-  loginPhone: '',
+  loginUsername: '',
   loginPassword: '',
-  registerPhone: '',
+  registerUsername: '',
   registerPassword: '',
   registerConfirmPassword: '',
-  registerAgree: '',
 })
 
 // 切换登录/注册标签
@@ -53,10 +52,9 @@ const toggleRegisterPasswordVisibility = () => {
   showRegisterPassword.value = !showRegisterPassword.value
 }
 
-// 手机号验证
-const validatePhone = (phone) => {
-  const phoneRegex = /^1[3-9]\d{9}$/
-  return phoneRegex.test(phone)
+// 用户名验证
+const validateUsername = (username) => {
+  return username.length === 11
 }
 
 // 密码验证
@@ -69,15 +67,15 @@ const validateLoginForm = () => {
   let isValid = true
 
   // 清除之前的错误
-  errors.loginPhone = ''
+  errors.loginUsername = ''
   errors.loginPassword = ''
 
-  // 验证手机号
-  if (!loginForm.phone) {
-    errors.loginPhone = '请输入手机号'
+  // 验证用户名
+  if (!loginForm.username) {
+    errors.loginUsername = '请输入用户名'
     isValid = false
-  } else if (!validatePhone(loginForm.phone)) {
-    errors.loginPhone = '请输入正确的手机号'
+  } else if (!validateUsername(loginForm.username)) {
+    errors.loginUsername = '用户名长度必须为11位'
     isValid = false
   }
 
@@ -98,17 +96,16 @@ const validateRegisterForm = () => {
   let isValid = true
 
   // 清除之前的错误
-  errors.registerPhone = ''
+  errors.registerUsername = ''
   errors.registerPassword = ''
   errors.registerConfirmPassword = ''
-  errors.registerAgree = ''
 
-  // 验证手机号
-  if (!registerForm.phone) {
-    errors.registerPhone = '请输入手机号'
+  // 验证用户名
+  if (!registerForm.username) {
+    errors.registerUsername = '请输入用户名'
     isValid = false
-  } else if (!validatePhone(registerForm.phone)) {
-    errors.registerPhone = '请输入正确的手机号'
+  } else if (!validateUsername(registerForm.username)) {
+    errors.registerUsername = '用户名长度必须为11位'
     isValid = false
   }
 
@@ -130,12 +127,6 @@ const validateRegisterForm = () => {
     isValid = false
   }
 
-  // 验证用户协议
-  if (!registerForm.agree) {
-    errors.registerAgree = '请阅读并同意用户协议和隐私政策'
-    isValid = false
-  }
-
   return isValid
 }
 
@@ -149,11 +140,15 @@ const handleLogin = async () => {
   isSubmitting.value = true
 
   try {
-    // 模拟登录请求
-    console.log('登录请求:', loginForm)
-
-    // 模拟延迟
-    await new Promise((resolve) => setTimeout(resolve, 1500))
+    // 调用登录接口
+    const loginParams = {
+      username: loginForm.username,
+      password: loginForm.password
+    }
+    console.log('登录请求参数:', loginParams)
+    
+    const response = await login(loginParams)
+    console.log('登录响应:', response)
 
     // 登录成功
     console.log('登录成功')
@@ -162,13 +157,14 @@ const handleLogin = async () => {
     if (loginForm.remember) {
       // 记住登录状态
       console.log('记住登录状态')
+      localStorage.setItem('rememberUser', loginForm.username)
     }
 
     // 跳转到首页或之前的页面
     router.push('/')
   } catch (error) {
     console.error('登录失败:', error)
-    alert('登录失败，请检查手机号和密码是否正确')
+    alert('登录失败，请检查用户名和密码是否正确')
   } finally {
     isSubmitting.value = false
   }
@@ -181,20 +177,18 @@ const handleRegister = async () => {
     return
   }
 
-  // 单独再次验证手机号，确保只有正确的手机号才可以注册
-  if (!validatePhone(registerForm.phone)) {
-    errors.registerPhone = '请输入正确的手机号'
-    return
-  }
-
   isSubmitting.value = true
 
   try {
-    // 模拟注册请求
-    console.log('注册请求:', registerForm)
-
-    // 模拟延迟
-    await new Promise((resolve) => setTimeout(resolve, 1500))
+    // 调用注册接口
+    const registerParams = {
+      username: registerForm.username,
+      password: registerForm.password
+    }
+    console.log('注册请求参数:', registerParams)
+    
+    const response = await register(registerParams)
+    console.log('注册响应:', response)
 
     // 注册成功
     console.log('注册成功')
@@ -205,8 +199,8 @@ const handleRegister = async () => {
     // 切换到登录页
     switchTab('login')
 
-    // 填充手机号
-    loginForm.phone = registerForm.phone
+    // 填充用户名
+    loginForm.username = registerForm.username
   } catch (error) {
     console.error('注册失败:', error)
     alert('注册失败，请稍后重试')
@@ -251,22 +245,22 @@ onUnmounted(() => {
 
       <!-- 登录表单 -->
       <form v-if="activeTab === 'login'" @submit.prevent="handleLogin" class="login-form">
-        <!-- 手机号 -->
+        <!-- 用户名 -->
         <div class="form-group">
           <div class="input-wrapper">
             <span class="input-icon"
               ><img class="icon" src="@/assets/adminimg/count.svg" alt=""
             /></span>
             <input
-              type="tel"
-              v-model="loginForm.phone"
-              placeholder="请输入手机号"
+              type="text"
+              v-model="loginForm.username"
+              placeholder="请输入用户名"
               maxlength="11"
               class="form-input"
-              :class="{ error: errors.loginPhone }"
+              :class="{ error: errors.loginUsername }"
             />
           </div>
-          <div v-if="errors.loginPhone" class="error-message">{{ errors.loginPhone }}</div>
+          <div v-if="errors.loginUsername" class="error-message">{{ errors.loginUsername }}</div>
         </div>
 
         <!-- 密码登录 -->
@@ -311,22 +305,22 @@ onUnmounted(() => {
 
       <!-- 注册表单 -->
       <form v-if="activeTab === 'register'" @submit.prevent="handleRegister" class="register-form">
-        <!-- 手机号 -->
+        <!-- 用户名 -->
         <div class="form-group">
           <div class="input-wrapper">
             <span class="input-icon"
               ><img class="icon" src="@/assets/adminimg/count.svg" alt=""
             /></span>
             <input
-              type="tel"
-              v-model="registerForm.phone"
-              placeholder="请输入手机号"
+              type="text"
+              v-model="registerForm.username"
+              placeholder="请输入用户名"
               maxlength="11"
               class="form-input"
-              :class="{ error: errors.registerPhone }"
+              :class="{ error: errors.registerUsername }"
             />
           </div>
-          <div v-if="errors.registerPhone" class="error-message">{{ errors.registerPhone }}</div>
+          <div v-if="errors.registerUsername" class="error-message">{{ errors.registerUsername }}</div>
         </div>
 
         <!-- 设置密码 -->
@@ -356,6 +350,8 @@ onUnmounted(() => {
             {{ errors.registerPassword }}
           </div>
         </div>
+        
+
 
         <!-- 确认密码 -->
         <div class="form-group">

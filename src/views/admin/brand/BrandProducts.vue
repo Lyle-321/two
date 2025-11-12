@@ -1,72 +1,211 @@
 <script setup>
 // 品牌产品页面的组件逻辑
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-import FilterComponent from '@/component/admin/FilterComponent.vue'
-import PaginationAdmin from '@/component/admin/PaginationAdmin.vue'
+import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { getProductListByBrandIdPage,getProductClassification} from '@/api/Product'
+import { useAddArtStore } from '@/stores/modules/addArt'
 
 const route = useRoute()
-const brandId = ref(null)
-onMounted(() => {
-  // 获取品牌ID参数
-  brandId.value = route.params.id
-  console.log(`加载品牌ID: ${brandId.value} 的产品`)
-  // 实际项目中这里会调用API获取产品数据
+const router = useRouter()
+const addArtStore = useAddArtStore()
+
+const pagedata = ref({
+  pageNum: 1,
+  pageSize: 10,
+  brandId:'',
+  categoryId:''
 })
 
-//表格数据 - 注意：el-table需要数组类型的数据
-const tableData = ref([
-  {
-    id: 1,
-    name: '产品1',
-    image: 'product1.jpg',
-    description: '这是产品1的描述',
-    category: '分类A',
-  },
-  {
-    id: 2,
-    name: '产品2',
-    image: 'product2.jpg',
-    description: '这是产品2的描述',
-    category: '分类B',
-  },
-  {
-    id: 3,
-    name: '产品3',
-    image: 'product3.jpg',
-    description: '这是产品3的描述',
-    category: '分类A',
-  },
-])
+const productData = ref({
+  records: [],
+  total: 0,
+  size: 10,
+  current: 1,
+  pages: 1
+})
+
+// 分页相关变量
+const currentPage4 = ref(1)
+const pageSize4 = ref(10)
+const size = ref('default')
+const disabled = ref(false)
+const background = ref(true)
+
+// 筛选相关数据和方法
+const filterValue = ref('')
+const searchKeyword = ref('')
+
+//全部品牌下的产品分类
+const productClassification = ref([])
+// 要显示的分类
+const displayClassification = ref([])
+
+// 获取全部品牌下的产品分类
+const getProductClassificationList = async () => {
+  const res = await getProductClassification()
+  if (res.data) {
+    productClassification.value = res.data
+    console.log('产品分类:', productClassification.value)
+    // 分类数据加载完成后再获取产品列表
+    getProList()
+  }
+}
+getProductClassificationList()
+
+// 处理筛选确认
+const handleFilterConfirm = () => {
+  console.log('筛选条件确认:', filterValue.value)
+  // 将选中的分类ID赋值给categoryId
+  pagedata.value.categoryId = filterValue.value
+  getProList()
+}
+
+// 处理重置
+const handleFilterReset = () => {
+  console.log('筛选条件重置')
+  filterValue.value = ''
+  searchKeyword.value = ''
+  getProList()
+}
+
+// 处理搜索
+const handleFilterSearch = () => {
+  console.log('执行查询:', searchKeyword.value)
+  // 可以在这里添加搜索逻辑
+  getProList()
+}
+
+const getProList = async () => {
+  //判断在哪个页面
+  if (route.query.brand === 'wangdian') {
+    pagedata.value.brandId = 1
+    // 筛选全部产品分类 - 使用数字比较
+    displayClassification.value = productClassification.value.filter(item => item.brandId === 1)
+  } else if (route.query.brand === 'baixing') {
+    pagedata.value.brandId = 2
+    // 筛选全部产品分类 - 使用数字比较
+    displayClassification.value = productClassification.value.filter(item => item.brandId === 2)
+  } else if (route.query.brand === 'mingji') {
+    pagedata.value.brandId = 3
+    // 筛选全部产品分类 - 使用数字比较
+    displayClassification.value = productClassification.value.filter(item => item.brandId === 3)
+  }
+
+  // 更新分页参数
+  pagedata.value.pageNum = currentPage4.value
+  pagedata.value.pageSize = pageSize4.value
+
+  // 调用分页接口
+  const res = await getProductListByBrandIdPage(pagedata.value)
+  if (res.data) {
+    productData.value = res.data
+    console.log('产品数据:', productData.value)
+  }
+}
+
+// 分页大小变化处理
+const handleSizeChange = (newSize) => {
+  pageSize4.value = newSize
+  getProList()
+}
+
+// 监听路由参数变化，重新获取数据
+watch(() => route.query.brand, (newBrand, oldBrand) => {
+  if (newBrand !== oldBrand) {
+    // 重置页码到第一页
+    currentPage4.value = 1
+    // 重新获取数据
+    getProList()
+  }
+}, { immediate: true })
+
+
+// 当前页码变化处理
+const handleCurrentChange = (newCurrent) => {
+  currentPage4.value = newCurrent
+  getProList()
+}
+
+
+// 处理编辑点击
+const handleEditClick = (row) => {
+  console.log('编辑产品:', row.row)
+  // 可以在这里添加编辑逻辑，例如跳转到编辑页面
+  router.push({
+    path: '/AddProduct',
+    query: {
+      brand: route.query.brand,
+      id: row.row.id
+    }
+  })
+  // 移除文章前的数据
+  addArtStore.removeArticle()
+  // 存储文章前的数据
+  addArtStore.setArticle(row.row)
+}
 </script>
 
 <template>
   <div class="brand-products-container">
     <!-- 品牌产品页面内容 -->
     <h2>品牌产品管理</h2>
-    <h3>{{ brandId }}</h3>
+    <h3 v-if="route.query.brand === 'wangdian'">王殿</h3>
+    <h3 v-else-if="route.query.brand === 'baixing'">百姓粽</h3>
+    <h3 v-else-if="route.query.brand === 'mingji'">铭记家点心</h3>
     <div class="content-area">
-      <!-- 产品列表将在这里显示 -->
-      <!-- 筛选组件 -->
-      <FilterComponent> 添加产品 </FilterComponent>
+      <!-- 筛选内容区域 -->
+      <div class="filter-container">
+        <!-- 筛选内容区域 -->
+        <div class="filter-content">
+          <el-select v-model="filterValue" placeholder="产品分类" style="width: 240px">
+            <el-option label="全部产品" value="" />
+            <el-option v-for="category in displayClassification" :key="category.id" :label="category.name" :value="category.id" />
+          </el-select>
+        </div>
+        <!-- 操作按钮区域 -->
+        <div class="filter-actions">
+          <el-button type="primary" @click="handleFilterConfirm">确定</el-button>
+          <el-input
+            v-model="searchKeyword"
+            placeholder="请输入查询产品名字"
+            style="width: 200px"
+            clearable
+            @keyup.enter="handleFilterSearch"
+          />
+          <el-button @click="handleFilterSearch">查询</el-button>
+          <el-button @click="handleFilterReset">重置</el-button>
+          <el-button type="primary" @click="router.push('/AddProduct')">添加产品</el-button>
+        </div>
+      </div>
     </div>
     <!-- 产品列表将在这里显示 -->
     <div class="product-list" style="padding: 10px">
       <!-- 产品列表将在这里显示 -->
-      <el-table :data="tableData" border style="width: 100%" fit>
+      <el-table :data="productData.records" border style="width: 100%" fit>
         <el-table-column prop="name" label="产品名字" min-width="120" />
         <el-table-column prop="image" label="产品图片" min-width="100" />
         <el-table-column prop="description" label="产品描述" min-width="200" />
-        <el-table-column prop="category" label="产品分类" min-width="100" />
+        <el-table-column prop="categoryName" label="产品分类" min-width="100" />
         <el-table-column label="操作" min-width="160">
-          <template #default="scope">
-            <el-button type="primary">编辑</el-button>
+          <template #default="row">
+            <el-button type="primary" @click="handleEditClick(row)">编辑</el-button>
             <el-button>删除</el-button>
           </template>
         </el-table-column>
       </el-table>
       <!-- 分页组件 -->
-      <PaginationAdmin />
+      <el-pagination
+      v-model:current-page="currentPage4"
+      v-model:page-size="pageSize4"
+      :page-sizes="[20, 30, 40, 50]"
+      :size="size"
+      :disabled="disabled"
+      :background="background"
+      layout="total, sizes, prev, pager, next, jumper"
+      :total="productData.total"
+      @size-change="handleSizeChange"
+      @current-change="handleCurrentChange"
+    />
     </div>
   </div>
 </template>
@@ -87,6 +226,43 @@ h2 {
   border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin-bottom: 20px;
+}
+
+/* 筛选组件样式 */
+.filter-container {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.filter-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.filter-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* 响应式样式 */
+@media (max-width: 768px) {
+  .filter-container {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-actions {
+    margin-left: 0;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
 }
 
 /* 产品列表容器样式 - 确保响应式占满父容器 */
