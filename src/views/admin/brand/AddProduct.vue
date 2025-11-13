@@ -1,7 +1,410 @@
+<script setup>
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
+import { ElMessage, ElMessageBox, ElDialog, ElForm, ElFormItem, ElInput, ElButton } from 'element-plus'
+import { Plus, Delete, Edit } from '@element-plus/icons-vue'
+import { useRouter, useRoute } from 'vue-router'
+import { useAddArtStore } from '@/stores/modules/addArt'
+import { uploadFile, deleteFile } from '@/api/Advertisement'
+import { addProduct, addProductDetail, getProductAttributesById, updateProductDetail,addProductAttribute, deleteProductAttribute, updateProductAttribute } from '@/api/Product'
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import '@wangeditor/editor/dist/css/style.css'
+
+const router = useRouter()
+const route = useRoute()
+const productFormRef = ref(null)
+const addStore = useAddArtStore()
+
+// 富文本编辑器相关
+const editorRef = ref(null)
+const mode = 'default' // or 'simple'
+
+// 工具栏配置
+const toolbarConfig = {}
+
+// 不再需要临时图片存储，直接上传并使用真实地址
+
+// 编辑器配置
+const editorConfig = {
+  placeholder: '请输入产品详情...',
+  scroll: true,
+  MENU_CONF: {
+    uploadImage: {
+      // 自定义图片上传逻辑
+      async customUpload(file, insertFn) {
+        try {
+          // 直接调用uploadFile接口上传图片
+          const res = await uploadFile(file)
+          
+          // 获取返回的真实图片地址
+          const realUrl = res && res.data ? (res.data.url || res.data) : (res && res.url ? res.url : '')
+          
+          if (realUrl) {
+            // 将实际的图片地址插入到编辑器
+            insertFn(realUrl)
+          } else {
+            ElMessage.error('上传图片失败：未返回有效图片地址')
+          }
+        } catch (error) {
+          console.error('上传图片失败:', error)
+          ElMessage.error('上传图片失败，请重试')
+        }
+      }
+    }
+  }
+}
+
+// 一开始的服务部内容
+const start = ref('')
+
+// 富文本内容提交表单
+const richtext = ref({
+  productId: '',
+  content: ''
+})
+
+// 编辑器创建完成后的回调函数
+const handleCreated = (editor) => {
+  editorRef.value = editor // 存储编辑器实例
+}
+
+// 产品表单数据
+const productForm = reactive({
+  brandId: '', // 品牌ID
+  name: '', // 产品名称
+  description:'', // 产品描述
+  categoryId: '', // 产品分类ID
+  image: '', // 产品封面图片
+  content: '' // 富文本内容
+})
+// 编辑获取来的
+const subForm = ref()
+// 分类数据
+const chooseData = ref([])
+
+// 组件挂载时设置默认品牌ID
+onMounted(() => {
+  // 可以从路由参数或全局状态获取品牌ID
+  // 这里暂时设置为 '1' 作为示例
+  productForm.brandId = '1'
+})
+
+// 预览的本地图片
+const previewUrl = ref('')
+// 获取来的图片
+const oldImage = ref('')
+
+// 产品属性
+const attributes = ref([])
+// 弹窗相关
+const dialogVisible = ref(false)
+const editingAttribute = ref(null)
+const attributeForm = reactive({
+  name: '',
+  value: ''
+})
+
+// 根据地址参数判断是新增还是编辑
+if (route.query?.method === 'edit') {
+  // 编辑模式，填充表单数据
+  const loadProductDetail = async () => {
+    try {
+      subForm.value = addStore.getArticleData()
+      previewUrl.value = subForm.value.image || ''
+      richtext.value.productId = subForm.value.id || ''
+      // 通过id异步获取产品详情
+      const productDetail = await getProductAttributesById(richtext.value.productId)
+      // 产品属性
+      attributes.value = productDetail.data.attributes || []
+      console.log('产品属性:', attributes.value)
+      richtext.value.content = productDetail.data.content || ''
+      oldImage.value = productDetail.data.image || ''
+      start.value = productDetail.data.content || ''
+      console.log('编辑模式数据:', subForm.value)
+      // 将获取的数据映射到表单数据中，实现数据回显
+      if (subForm.value) {
+        Object.assign(productForm, {
+          brandId: subForm.value.brandId || '',
+          name: subForm.value.name || '',
+          description: subForm.value.description || '',
+          categoryId: subForm.value.categoryId || '',
+          image: subForm.value.image || '',
+          content: subForm.value.content || ''
+        })
+      }
+    } catch (error) {
+      console.error('获取产品详情失败:', error)
+      ElMessage.error('获取产品详情失败')
+    }
+  }
+  
+  // 立即执行异步函数
+  loadProductDetail()
+}
+  chooseData.value = addStore.getChooseData()
+
+
+// 选择的图片
+const selectedFile = ref(null)
+
+// 触发器
+const ddl = ref('') 
+
+// 处理图片变化
+const handleImageChange = (file) => {
+  if(route.query?.method === 'edit') {
+    ddl.value = 1
+  }
+
+  console.log('选择的图片:', file)
+  // Element Plus的上传组件传入的file对象可能包含raw属性，需要使用正确的文件对象
+  const fileToUse = file.raw || file
+  // 使用外部定义的previewUrl ref变量
+  previewUrl.value = URL.createObjectURL(fileToUse)
+  // 保存选中的文件
+  selectedFile.value = fileToUse
+  console.log('selectedFile.value:', selectedFile.value)
+}
+
+
+
+
+
+
+
+
+
+
+// 表单验证规则
+const formRules = reactive({
+  name: [
+    { required: true, message: '请输入产品名称', trigger: 'blur' },
+    { min: 2, max: 50, message: '产品名称长度在2到50个字符之间', trigger: 'blur' }
+  ],
+  description: [
+    { required: true, message: '请输入产品描述', trigger: 'blur' },
+    { min: 5, message: '产品描述至少5个字符', trigger: 'blur' }
+  ],
+  category: [
+    { required: true, message: '请选择产品分类', trigger: 'change' }
+  ],
+  content: [
+    { required: true, message: '请输入产品详情', trigger: 'change' }
+  ]
+})
+
+
+
+
+
+
+// 提交表单
+const handleSubmit = async () => {
+    console.log('提交的富文本内容:', richtext.value.content)
+      // 检查是否选择了文件
+      // if (!selectedFile.value) {
+      //   ElMessage.error('请上传产品封面图片')
+      //   return
+      // }
+      
+      // 富文本中的图片已在上传时使用真实地址，无需额外处理
+      
+      // 将富文本内容添加到表单数据中
+      productForm.content = content
+      
+      try {
+        // 如果是编辑模式，并且和开始的图片不同，先删除旧图片
+        if (ddl.value === 1) {
+          const res = await deleteFile(oldImage.value.split('/').pop())
+          console.log('删除旧图片响应:', res)
+        }
+       
+        const res = await uploadFile(selectedFile.value)
+        // 更新产品表单中的图片路径
+        if (res && res.data) {
+          productForm.image = res.data.url || res.data
+        } else if (res && res.url) {
+          productForm.image = res.url
+        }
+        
+        // 这里可以发送请求保存产品数据
+        console.log('提交的产品数据:', productForm)
+        const ress = await addProduct(productForm)
+        console.log('添加产品响应:', ress)
+          // 新增产品时，将返回的产品ID设置到richtext对象中
+        richtext.value.productId = ress.data.id
+          console.log('产品ID赋值成功:', richtext.value.productId)
+      
+      // 确保有产品ID才提交详情
+      console.log('检查产品ID前的值:', richtext.value.productId)
+      if (!richtext.value.productId) {
+          ElMessage.error('无法获取产品ID，无法添加产品详情')
+          return
+        }
+
+        // 如果富文本为空就调用增加接口
+        console.log('检查富文本内容前的值:', richtext.value.content)
+        if (!start.value) {
+           // 新增模式，添加产品详情
+          const resDetail = await addProductDetail(richtext.value)
+          console.log('新增产品详情响应:', resDetail)
+          if (resDetail.code = 200) {
+            ElMessage.success('产品详情添加成功')
+          } else {
+            ElMessage.error('产品详情添加失败')
+          }
+        } else {
+          // 编辑模式，更新产品详情
+          const resDetail = await updateProductDetail(richtext.value)
+          console.log('更新产品详情响应:', resDetail)
+        }
+        // 返回上一页
+        setTimeout(() => {
+          router.back()
+        }, 1500)
+      } catch (error) {
+        console.error('上传失败:', error)
+        ElMessage.error('图片上传失败，请重试')
+      }
+    }
+// 取消操作
+const handleCancel = () => {
+  ElMessageBox.confirm('确定要取消吗？未保存的内容将丢失', '提示', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    router.back()
+  }).catch(() => {
+    // 取消操作
+  })
+}
+
+// 打开添加属性弹窗
+const openAddAttributeDialog = () => {
+  editingAttribute.value = null
+  attributeForm.name = ''
+  attributeForm.value = ''
+  dialogVisible.value = true
+}
+
+// 打开编辑属性弹窗
+const openEditAttributeDialog = (attr) => {
+  editingAttribute.value = attr
+  attributeForm.name = attr.name
+  attributeForm.value = attr.value
+  dialogVisible.value = true
+}
+
+// 删除属性
+const handleDeleteAttribute = async (attr) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除属性「${attr.name}」吗？`,
+      '删除确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    
+    // 调用删除API
+    await deleteProductAttribute(attr.id)
+    
+    // 从本地数据中移除
+    const index = attributes.value.findIndex(item => item.id === attr.id)
+    if (index !== -1) {
+      attributes.value.splice(index, 1)
+    }
+    
+    ElMessage.success('属性删除成功')
+  } catch (error) {
+    // 用户取消删除也会进入catch，此时不需要显示错误消息
+    if (error !== 'cancel') {
+      console.error('删除属性失败:', error)
+      ElMessage.error('删除属性失败')
+    }
+  }
+}
+
+// 保存属性
+const handleSaveAttribute = async () => {
+  if (!attributeForm.name.trim()) {
+    ElMessage.error('请输入属性名称')
+    return
+  }
+  
+  if (!attributeForm.value.trim()) {
+    ElMessage.error('请输入属性值')
+    return
+  }
+  
+  try {
+    const productId = richtext.value.productId
+    
+    if (editingAttribute.value) {
+      // 更新属性
+      await updateProductAttribute({
+        id: editingAttribute.value.id,
+        productId,
+        name: attributeForm.name,
+        value: attributeForm.value
+      })
+      
+      // 更新本地数据
+      const index = attributes.value.findIndex(attr => attr.id === editingAttribute.value.id)
+      if (index !== -1) {
+        attributes.value[index] = {
+          ...attributes.value[index],
+          name: attributeForm.name,
+          value: attributeForm.value
+        }
+      }
+      
+      ElMessage.success('属性更新成功')
+    } else {
+      // 添加新属性
+      const res = await addProductAttribute({
+        productId,
+        name: attributeForm.name,
+        value: attributeForm.value
+      })
+      
+      // 添加到本地数据
+      attributes.value.push({
+        id: res.data.id, // 假设接口返回新属性的ID
+        name: attributeForm.name,
+        value: attributeForm.value
+      })
+      
+      ElMessage.success('属性添加成功')
+    }
+    
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('保存属性失败:', error)
+    ElMessage.error('保存属性失败')
+  }
+}
+
+// 组件销毁时的清理工作
+onUnmounted(() => {
+  // 销毁富文本编辑器实例
+  if (editorRef.value) {
+    editorRef.value.destroy()
+  }
+  
+  // 无需清理临时URL，图片已直接上传并使用真实地址
+})
+</script>
+  
+
+
 <template>
   <div class="product-detail-container">
     <div class="pagehead">
-      <h2 class="page-title">添加产品</h2>
+      <h2 class="page-title" v-if="route.query?.method !== 'edit'">添加产品</h2>
+      <h2 class="page-title" v-else>编辑产品</h2>
       <el-button type="primary" @click="router.back()">返回</el-button>      
     </div>
     <!-- 表单区域 -->
@@ -27,23 +430,15 @@
           />
         </el-form-item>
         <el-form-item label="封面图片" prop="image">
-          <el-upload
-            class="cover-upload"
-            :auto-upload="false"
-            list-type="picture-card"
-            :limit="1"
-            :on-change="handleImageChange"
-            accept="image/*"
-          >
-            <el-icon><Plus /></el-icon>
-            <template #file="{ file }">
-              <img :src="file.url" class="cover-preview" />
-              <div class="cover-upload-actions">
-                <el-icon class="cover-upload-action" @click="handleImageRemove(file)"><Delete /></el-icon>
-              </div>
-            </template>
-          </el-upload>
-          <div class="upload-tip">请上传产品封面图片，建议尺寸1:1，不超过2MB</div>
+         <el-upload
+          class="avatar-uploader"
+          :show-file-list="false"
+          :on-change="handleImageChange"
+  >
+    <img v-if="previewUrl" :src="previewUrl" class="avatar" />
+    <el-icon v-else class="avatar-uploader-icon"><Plus /></el-icon>
+  </el-upload>
+          <div class="upload-tip">请上传产品封面图片建议尺寸1:1</div>
         </el-form-item>
         <el-form-item label="产品描述" prop="description">
           <el-input
@@ -53,41 +448,99 @@
             :rows="3"
           />
         </el-form-item>
-        <el-form-item label="产品分类" prop="category">
+        <el-form-item label="品牌ID" prop="brandId" v-if="false">
+          <el-input
+            v-model="productForm.brandId"
+            placeholder="品牌ID"
+            type="hidden"
+          />
+        </el-form-item>
+        <el-form-item label="产品分类" prop="categoryId">
           <el-select
-            v-model="productForm.category"
+            v-model="productForm.categoryId"
             placeholder="请选择产品分类"
             clearable
           >
             <el-option
-              v-for="category in categories"
-              :key="category.value"
-              :label="category.label"
-              :value="category.value"
+              v-for="category in chooseData"
+              :key="category.id"
+              :label="category.name"
+              :value="category.id"
             />
           </el-select>
         </el-form-item>
       </div>
       
-      <!-- 下半部分：富文本编辑器 -->
+      <!-- 产品属性展示区域 -->
+      <div class="attributes-section" v-if="route.query?.method === 'edit' && attributes.length > 0">
+        <div class="headers">
+          <h3 class="section-title">产品属性</h3>
+          <div class="button">
+            <el-button type="primary" size="small" @click="openAddAttributeDialog">
+              <el-icon><Plus /></el-icon>
+              添加属性
+            </el-button>
+          </div>
+        </div>
+        
+        <div class="attributes-list">
+          <div v-for="attr in attributes" :key="attr.id" class="attribute-item">
+            <span class="attribute-label">{{ attr.name }}:</span>
+            <span class="attribute-value">{{ attr.value }}</span>
+            <div class="attribute-actions">
+              <el-button type="text" size="small" @click="openEditAttributeDialog(attr)">
+                <el-icon><Edit /></el-icon>
+              </el-button>
+              <el-button type="text" size="small" @click="handleDeleteAttribute(attr)" danger>
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 属性编辑弹窗 -->
+      <el-dialog v-model="dialogVisible" title="编辑产品属性" width="400px">
+        <el-form :model="attributeForm" label-width="80px">
+          <el-form-item label="属性名称">
+            <el-input v-model="attributeForm.name" placeholder="请输入属性名称" />
+          </el-form-item>
+          <el-form-item label="属性值">
+            <el-input v-model="attributeForm.value" placeholder="请输入属性值" />
+          </el-form-item>
+        </el-form>
+        <template #footer>
+          <span class="dialog-footer">
+            <el-button @click="dialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="handleSaveAttribute">确定</el-button>
+          </span>
+        </template>
+      </el-dialog>
+      
+      <!-- 富文本编辑器区域 -->
       <div class="editor-section">
-        <h3 class="section-title">产品详情</h3>
+        <div class="headers">
+          <h3 class="section-title">产品详情</h3>
+          <div class="button"></div>
+        </div>
+        
         <div class="editor-container">
           <!-- 工具栏 -->
           <div class="toolbar-wrapper">
             <Toolbar
               :editor="editorRef"
-              :defaultConfig="toolbarConfig"
+              :default-config="toolbarConfig"
               :mode="mode"
             />
           </div>
-          <!-- 编辑器内容区 -->
+          <!-- 编辑器 -->
           <div class="editor-wrapper">
             <Editor
-              v-model="productForm.content"
-              :defaultConfig="editorConfig"
+              v-model="richtext.content"
+              :default-config="editorConfig"
               :mode="mode"
               @onCreated="handleCreated"
+              placeholder="请输入产品详情内容"
             />
           </div>
         </div>
@@ -95,155 +548,14 @@
       
       <!-- 操作按钮 -->
       <div class="form-actions">
-        <el-button type="primary" @click="handleSubmit">保存</el-button>
+        <el-button type="primary" @click="handleSubmit">确定</el-button>
         <el-button @click="handleCancel">取消</el-button>
       </div>
     </el-form>
   </div>
 </template>
 
-<script setup>
-import { ref, reactive, onUnmounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Delete } from '@element-plus/icons-vue'
-import { useRouter } from 'vue-router'
-import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
-import '@wangeditor/editor/dist/css/style.css'
 
-const router = useRouter()
-const productFormRef = ref(null)
-const editorRef = ref(null)
-const mode = 'default' // or 'simple'
-
-// 产品表单数据
-const productForm = reactive({
-  name: '',
-  image: '',
-  description: '',
-  category: '',
-  content: ''
-})
-
-// 表单验证规则
-const formRules = reactive({
-  name: [
-    { required: true, message: '请输入产品名称', trigger: 'blur' },
-    { min: 2, max: 50, message: '产品名称长度在2到50个字符之间', trigger: 'blur' }
-  ],
-  image: [
-    { required: true, message: '请上传产品封面图片', trigger: 'change' }
-  ],
-  description: [
-    { required: true, message: '请输入产品描述', trigger: 'blur' },
-    { min: 5, message: '产品描述至少5个字符', trigger: 'blur' }
-  ],
-  category: [
-    { required: true, message: '请选择产品分类', trigger: 'change' }
-  ]
-})
-
-// 分类数据（可以从API获取，这里使用模拟数据）
-const categories = [
-  { label: '传统佛跳墙', value: 'traditional_ftq' },
-  { label: '精品礼盒', value: 'gift_box' },
-  { label: '节日限定', value: 'holiday_limited' },
-  { label: '经典肉粽', value: 'classic_zongzi' },
-  { label: '素食粽子', value: 'vegetarian_zongzi' },
-  { label: '特色口味', value: 'special_flavor' },
-  { label: '传统糕点', value: 'traditional_pastry' },
-  { label: '西式点心', value: 'western_pastry' },
-  { label: '伴手礼盒', value: 'souvenir_box' }
-]
-
-// 简化的编辑器配置
-const toolbarConfig = {} // 使用默认工具栏配置
-
-const editorConfig = {
-  placeholder: '请输入产品详情内容...',
-  readOnly: false,
-  maxLength: 10000,
-  MENU_CONF: {
-    // 简化图片上传配置
-    uploadImage: {
-      // 使用简单的本地预览方式
-      customUpload: (file, insertFn) => {
-        const reader = new FileReader()
-        reader.onload = (e) => {
-          // 插入图片到编辑器
-          insertFn(e.target.result)
-        }
-        reader.readAsDataURL(file)
-      }
-    }
-  }
-}
-
-// 编辑器创建完成时的回调
-const handleCreated = (editor) => {
-  editorRef.value = editor
-}
-
-// 处理图片变化
-const handleImageChange = (file) => {
-  // 使用FileReader预览图片
-  const reader = new FileReader()
-  reader.onload = (e) => {
-    file.url = e.target.result
-    productForm.image = e.target.result // 存储图片的base64数据
-  }
-  reader.readAsDataURL(file.raw)
-}
-
-// 处理图片移除
-const handleImageRemove = (file) => {
-  productForm.image = ''
-}
-
-// 提交表单
-const handleSubmit = () => {
-  productFormRef.value.validate((valid) => {
-    if (valid) {
-      // 检查富文本内容是否为空
-      if (!productForm.content.trim()) {
-        ElMessage.error('请输入产品详情内容')
-        return
-      }
-      
-      // 这里可以发送请求保存产品数据
-      console.log('提交的产品数据:', productForm)
-      
-      // 模拟提交成功
-      ElMessage.success('产品添加成功')
-      
-      // 返回上一页
-      setTimeout(() => {
-        router.back()
-      }, 1500)
-    }
-  })
-}
-
-// 取消操作
-const handleCancel = () => {
-  ElMessageBox.confirm('确定要取消吗？未保存的内容将丢失', '提示', {
-    confirmButtonText: '确定',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(() => {
-    router.back()
-  }).catch(() => {
-    // 取消操作
-  })
-}
-
-// 组件销毁时销毁编辑器
-onUnmounted(() => {
-  if (editorRef.value) {
-    editorRef.value.destroy()
-  }
-})
-</script>
-  
   <style scoped>
   .pagehead {
     display: flex;
@@ -272,12 +584,49 @@ onUnmounted(() => {
     box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
   }
   
-  .basic-info-section,
+  .basic-info-section {
+    margin-bottom: 30px;
+  }
+  
+  /* 编辑器区域样式 */
   .editor-section {
     margin-bottom: 30px;
   }
   
-  .section-title {
+  .editor-container {
+    border: 1px solid #dcdfe6;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  
+  .toolbar-wrapper {
+    border-bottom: 1px solid #dcdfe6;
+  }
+  
+  .editor-wrapper {
+    height: 400px;
+    overflow-y: auto;
+  }
+  
+  /* 编辑器工具栏样式覆盖 */
+  .w-e-toolbar {
+    border: none;
+    background-color: #f5f7fa;
+  }
+  
+  /* 编辑器内容区域样式覆盖 */
+  .w-e-editor {
+    border: none;
+  }
+  
+  /* 响应式设计中的编辑器样式 */
+   @media (max-width: 768px) {
+     .editor-wrapper {
+       height: 300px;
+     }
+   }
+   
+    .section-title {
     font-size: 16px;
     font-weight: 600;
     color: #606266;
@@ -286,21 +635,7 @@ onUnmounted(() => {
     border-bottom: 1px solid #ebeef5;
   }
   
-  .editor-container {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    overflow: hidden;
-  }
-  
-  .toolbar-wrapper {
-    border-bottom: 1px solid #ccc;
-  }
-  
-  .editor-wrapper {
-    min-height: 300px;
-    max-height: 600px;
-    overflow-y: auto;
-  }
+
   
   /* 封面图片上传样式 */
   .cover-upload {
@@ -351,28 +686,172 @@ onUnmounted(() => {
     color: #909399;
     font-size: 12px;
   }
-
-  /* 确保编辑器正确显示 */
-  .w-e-toolbar {
-    padding: 8px;
-    flex-wrap: wrap;
+  
+  /* 控制图片预览大小 */
+  .avatar {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 8px;
   }
   
-  .w-e-editor {
-    min-height: 300px !important;
-    padding: 10px;
+  /* 优化上传图标容器样式 */
+  .avatar-uploader-icon {
+    width: 120px;
+    height: 120px;
+    background-color: #f0f2f5;
+    border: 1px dashed #dcdfe6;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #909399;
+    font-size: 24px;
+    transition: all 0.3s;
+  }
+  
+  .avatar-uploader-icon:hover {
+    border-color: #409eff;
+    color: #409eff;
+  }
+
+
+  
+  /* 产品属性区域样式 */
+  .attributes-section {
+    margin-bottom: 15px;
+    padding: 8px;
+    background-color: #fafafa;
+    border-radius: 4px;
+    border: 1px solid #ebeef5;
+    /* 响应式容器 */
     box-sizing: border-box;
   }
   
-  /* 响应式设计 */
+  .attributes-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  
+  .attribute-item {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px;
+    background-color: #fff;
+    border: 1px solid #dcdfe6;
+    border-radius: 3px;
+    min-width: 140px;
+    flex: 1;
+    max-width: calc(50% - 4px);
+    font-size: 12px;
+    /* 确保内容不会溢出 */
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  
+  .attribute-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 5px;
+    /* 确保操作按钮不会被挤压 */
+    flex-shrink: 0;
+  }
+  
+  .attribute-item .el-button--text {
+    padding: 0 5px;
+    /* 确保按钮在小屏幕上也能正常点击 */
+    min-width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  /* 响应式设计优化 */
   @media (max-width: 768px) {
-    .editor-wrapper {
-      min-height: 200px;
+    .attributes-section {
+      padding: 6px;
+      margin-bottom: 10px;
     }
     
-    .w-e-editor {
-      min-height: 200px !important;
+    .attributes-list {
+      gap: 6px;
     }
+    
+    .attribute-item {
+      /* 在移动设备上改为单列布局 */
+      max-width: 100%;
+      min-width: auto;
+      padding: 8px;
+      font-size: 11px;
+    }
+    
+    .attribute-label {
+      font-size: 10px;
+      margin-right: 4px;
+    }
+    
+    .attribute-value {
+      font-size: 11px;
+      /* 确保在小屏幕上有足够的空间显示内容 */
+      flex: 1;
+      min-width: 0;
+    }
+    
+    .attribute-actions {
+      gap: 3px;
+    }
+    
+    .attribute-item .el-button--text {
+      padding: 0 4px;
+      min-width: 20px;
+      height: 20px;
+    }
+  }
+  
+  @media (max-width: 480px) {
+    .attributes-section {
+      padding: 4px;
+    }
+    
+    .attribute-item {
+      padding: 6px;
+      font-size: 10px;
+    }
+    
+    .attribute-label {
+      font-size: 9px;
+    }
+    
+    .attribute-value {
+      font-size: 10px;
+    }
+    
+    /* 在极小屏幕上优化按钮显示 */
+    .attribute-actions {
+      gap: 2px;
+    }
+    
+    .attribute-item .el-button--text {
+      padding: 0 3px;
+    }
+  }
+  
+  .attribute-label {
+    font-size: 11px;
+    color: #909399;
+    margin-right: 6px;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  
+  .attribute-value {
+    font-size: 12px;
+    color: #303133;
+    word-break: break-all;
+    flex: 1;
   }
   
   .form-actions {
@@ -394,6 +873,10 @@ onUnmounted(() => {
     
     .product-form {
       padding: 15px;
+    }
+    
+    .attribute-item {
+      max-width: 100%;
     }
   }
 </style>

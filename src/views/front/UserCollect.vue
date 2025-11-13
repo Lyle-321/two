@@ -1,137 +1,110 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { useUserStore } from '@/stores/modules/user'
+import { getUserFavoriteList } from '@/api/User.js'
 // import { useRouter } from 'vue-router'
 
-// 模拟用户数据
-const username = ref('测试用户')
 
-// 模拟收藏数据 - 静态数据
-const allCollections = ref([
-  {
-    id: 1,
-    brand: 'wangdian',
-    brandName: '王殿',
-    productId: 1,
-    name: '传统佛跳墙',
-    image: '/src/assets/fotiaoq.jpg',
-    addedDate: '2024-01-15',
-  },
-  {
-    id: 2,
-    brand: 'wangdian',
-    brandName: '王殿',
-    productId: 2,
-    name: '精品礼盒装佛跳墙',
-    image: '/src/assets/fotiaoq.jpg',
-    addedDate: '2024-01-20',
-  },
-  {
-    id: 3,
-    brand: 'baixingzong',
-    brandName: '百姓粽',
-    productId: 1,
-    name: '经典肉粽',
-    image: '/src/assets/zongzi.jpg',
-    addedDate: '2024-02-05',
-  },
-  {
-    id: 4,
-    brand: 'mingjiadianxin',
-    brandName: '铭记家点心',
-    productId: 1,
-    name: '传统糕点礼盒',
-    image: '/src/assets/ping.jpg',
-    addedDate: '2024-02-10',
-  },
-  {
-    id: 5,
-    brand: 'wangdian',
-    brandName: '王殿',
-    productId: 3,
-    name: '节日限定佛跳墙',
-    image: '/src/assets/fotiaoq.jpg',
-    addedDate: '2024-02-15',
-  },
-  {
-    id: 6,
-    brand: 'baixingzong',
-    brandName: '百姓粽',
-    productId: 2,
-    name: '素食粽子',
-    image: '/src/assets/zongzi.jpg',
-    addedDate: '2024-02-20',
-  },
-  {
-    id: 7,
-    brand: 'mingjiadianxin',
-    brandName: '铭记家点心',
-    productId: 2,
-    name: '特色糕点组合',
-    image: '/src/assets/ping.jpg',
-    addedDate: '2024-03-01',
-  },
-  {
-    id: 8,
-    brand: 'wangdian',
-    brandName: '王殿',
-    productId: 4,
-    name: '豪华家庭装佛跳墙',
-    image: '/src/assets/fotiaoq.jpg',
-    addedDate: '2024-03-10',
-  },
-  // 添加更多数据以便测试分页
-  {
-    id: 9,
-    brand: 'baixingzong',
-    brandName: '百姓粽',
-    productId: 3,
-    name: '端午特制粽子',
-    image: '/src/assets/zongzi.jpg',
-    addedDate: '2024-03-15',
-  },
-  {
-    id: 10,
-    brand: 'mingjiadianxin',
-    brandName: '铭记家点心',
-    productId: 3,
-    name: '新年糕点礼盒',
-    image: '/src/assets/ping.jpg',
-    addedDate: '2024-03-20',
+const userStore = useUserStore()
+
+// 从Pinia获取用户信息
+const userlist = ref({})
+
+// 收藏数据
+const allCollections = ref([])
+const loading = ref(false)
+const error = ref('')
+const total = ref(0)
+const pages = ref(0)
+
+// 获取收藏列表的方法
+const fetchCollections = async () => {
+  if (!userlist.value.id) {
+    error.value = '用户未登录'
+    return
   }
-])
-
-// 分页相关状态
-const currentPage = ref(1)
-const pageSize = ref(8)
-
-// 计算当前页显示的数据
-const collections = computed(() => {
-  const startIndex = (currentPage.value - 1) * pageSize.value
-  const endIndex = startIndex + pageSize.value
-  return allCollections.value.slice(startIndex, endIndex)
-})
-
-// const router = useRouter()
-
-// 静态移除收藏功能（仅UI反馈）
-const removeCollection = (id) => {
-  allCollections.value = allCollections.value.filter(item => item.id !== id)
-  // 如果当前页没有数据了，回到上一页
-  if (collections.value.length === 0 && currentPage.value > 1) {
-    currentPage.value--
+  
+  loading.value = true
+  error.value = ''
+  
+  try {
+    const response = await getUserFavoriteList({
+      current: currentPage.value,
+      size: pageSize.value,
+      userId: userlist.value.id
+    })
+    
+    if (response.code === '200' && response.data) {
+      allCollections.value = response.data.records || []
+      total.value = response.data.total || 0
+      pages.value = response.data.pages || 0
+    } else {
+      error.value = response.msg || '获取收藏列表失败'
+    }
+  } catch (err) {
+    console.error('获取收藏列表失败:', err)
+    error.value = '网络错误，请稍后重试'
+  } finally {
+    loading.value = false
   }
 }
 
-// 导航到产品详情
-const navigateToDetail = (brand, productId) => {
-  // 模拟导航，实际项目中使用真实路由
-  console.log('Navigate to:', { brand, productId })
-}
+// 添加组件挂载时的逻辑
+  onMounted(() => {
+    // 获取用户信息
+    userlist.value = userStore.user || {}
+    console.log('用户信息:', userlist.value)
+    
+    // 获取收藏列表
+    fetchCollections()
+  })
 
-// 处理页码变化
-const handleCurrentChange = (val) => {
-  currentPage.value = val
-}
+  // 分页相关状态
+  const currentPage = ref(1)
+  const pageSize = ref(8)
+
+  // 计算当前页显示的数据 - 使用API返回的数据
+  const collections = computed(() => {
+    return allCollections.value
+  })
+
+  // const router = useRouter()
+
+  // 静态移除收藏功能（仅UI反馈）
+  const removeCollection = (id) => {
+    allCollections.value = allCollections.value.filter(item => item.id !== id)
+    // 如果当前页没有数据了，回到上一页
+    if (collections.value.length === 0 && currentPage.value > 1) {
+      currentPage.value--
+      fetchCollections() // 重新获取数据
+    }
+  }
+
+  // 导航到产品详情
+  const navigateToDetail = (brand, productId) => {
+    // 模拟导航，实际项目中使用真实路由
+    console.log('Navigate to:', { brand, productId })
+  }
+
+  // 处理页码变化 - 重新获取数据
+  const handleCurrentChange = async (val) => {
+    currentPage.value = val
+    await fetchCollections()
+  }
+  
+  // 日期格式化函数
+  const formatDate = (dateString) => {
+    if (!dateString) return '未知时间'
+    
+    const date = new Date(dateString)
+    if (isNaN(date.getTime())) return '未知时间'
+    
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    
+    return `${year}-${month}-${day}`
+  }
 </script>
 
 <template>
@@ -141,7 +114,7 @@ const handleCurrentChange = (val) => {
       <div class="breadcrumb-nav">
         <router-link :to="{ name: 'home' }" class="breadcrumb-link">首页</router-link>
         <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">我的收藏</span>
+        <router-link :to="{ name: 'my-collection' }" class="breadcrumb-link">收藏列表</router-link>
       </div>
     </div>
 
@@ -150,11 +123,8 @@ const handleCurrentChange = (val) => {
       <!-- 头部区域 - 用户名展示 -->
       <div class="user-header-section">
         <div class="user-info">
-          <div class="user-icon">
-            <img src="@/assets/people.svg" alt="用户头像" class="avatar" />
-          </div>
           <div class="user-details">
-            <h1 class="user-name">{{ username }}</h1>
+            <h1 class="user-name">{{ userlist.nickname || '用户' }}</h1>
             <p class="user-collection-count">共收藏 {{ collections.length }} 件商品</p>
           </div>
         </div>
@@ -163,28 +133,64 @@ const handleCurrentChange = (val) => {
       <!-- 收藏内容区域 -->
       <div class="collection-content-section">
         <div class="collection-header">
-          <h2 class="collection-title">我的收藏列表</h2>
+          <h2 class="collection-title">{{ userlist.nickname || '用户' }} 的收藏</h2>
         </div>
 
+        <!-- 加载状态 -->
+          <div v-if="loading" class="loading-container">
+            <div class="loading-spinner"></div>
+            <p>正在加载收藏列表...</p>
+          </div>
+          
+          <!-- 错误状态 -->
+          <div v-else-if="error" class="error-message">
+            <p>{{ error }}</p>
+            <div class="error-actions">
+              <button class="retry-btn" @click="fetchCollections">重试</button>
+              <button v-if="error.includes('未登录')" class="login-btn" @click="$router.push('/login')">去登录</button>
+            </div>
+          </div>
+          
+          <!-- 空状态 -->
+        <div v-else-if="collections.length === 0" class="empty-state">
+          <div class="empty-icon">
+            <svg width="80" height="80" viewBox="0 0 1024 1024" fill="currentColor">
+              <path d="M928 160H96c-17.7 0-32 14.3-32 32v640c0 17.7 14.3 32 32 32h832c17.7 0 32-14.3 32-32V192c0-17.7-14.3-32-32-32zm-40 660H136V232h752v588zM512 473c-81.7 0-149.8 45.8-184 112.3-4.6 9.3-16.2 9.3-20.8 0C272.2 518.8 339.3 473 421 473c32.8 0 64.3 10.8 90 29.6 25.7-18.8 57.2-29.6 90-29.6zm0 320c-70.5 0-128-57.5-128-128 0-38.3 16.5-72.5 42.5-96.5l91.3 91.4c5.9 5.9 15.3 5.9 21.2 0s5.9-15.3 0-21.2l-91.3-91.4c-1.3-1.3-2.9-2.5-4.4-3.6C415.5 609.3 416 615.6 416 622c0 44.2-35.8 80-80 80s-80-35.8-80-80c0-57.4 46.6-104 104-104 18.9 0 37.1 5.3 52.4 14.5 1.5-1.3 3.1-2.6 4.7-3.7l89.5-89.4c17.7-17.7 46.5-17.7 64.2 0s17.7 46.5 0 64.2l-89.5 89.4c-16 11.1-34.9 17.3-54.7 17.3z" />
+            </svg>
+          </div>
+          <h3 class="empty-title">暂无收藏商品</h3>
+          <p class="empty-description">您还没有收藏任何商品，去商城逛逛吧~</p>
+          <router-link :to="{ name: 'home' }" class="go-shopping-btn">去逛逛</router-link>
+        </div>
+        
         <!-- 收藏列表 -->
-        <template v-if="allCollections.length > 0">
-          <div v-if="collections.length > 0" class="collection-list">
-            <div v-for="item in collections" :key="item.id" class="collection-item">
-              <!-- 左边图片部分 -->
+        <div v-else class="collection-list">
+          <div v-for="item in collections" :key="item.id" class="collection-item">
+            <!-- 左边图片部分 -->
               <div class="product-image-container">
-                <img :src="item.image" :alt="item.name" class="product-image" />
+                <img 
+                  :src="item.productImage?.trim() || '/src/assets/placeholder.jpg'" 
+                  :alt="item.productName || '商品图片'" 
+                  class="product-image" 
+                  @error="$event.target.src = '/src/assets/placeholder.jpg'"
+                />
               </div>
 
               <!-- 右边信息部分 -->
               <div class="product-info-container">
-                <h3 class="product-name">{{ item.name }}</h3>
-                <p class="collection-date">收藏时间: {{ item.addedDate }}</p>
+                <h3 class="product-name">{{ item.productName || '商品名称' }}</h3>
+                <div class="product-meta">
+                  <p class="collection-date">收藏时间: {{ item.createdAt || '未知时间' }}</p>
+                  <p v-if="!item.productName" class="product-warning">商品信息不完整</p>
+                </div>
                 <div class="action-buttons">
                   <button 
                     class="view-detail-btn"
-                    @click="navigateToDetail(item.brand, item.productId)"
+                    @click="navigateToDetail('default', item.productId)"
+                    :disabled="!item.productId"
+                    :class="{ 'disabled-btn': !item.productId }"
                   >
-                    详情
+                    {{ item.productId ? '详情' : '无法查看' }}
                   </button>
                   <button 
                     class="remove-collection-btn"
@@ -194,192 +200,145 @@ const handleCurrentChange = (val) => {
                   </button>
                 </div>
               </div>
-            </div>
           </div>
+        </div>
 
           <!-- 分页组件 -->
-          <div v-if="allCollections.length > pageSize" class="example-pagination-block">
-            <el-pagination :page-size="pageSize" :pager-count="5" layout="prev, pager, next" :total="allCollections.length" @current-change="handleCurrentChange" />
+          <div v-if="total > 0" class="example-pagination-block">
+            <el-pagination :page-size="pageSize" :pager-count="5" layout="prev, pager, next" :total="total" @current-change="handleCurrentChange" />
           </div>
-        </template>
-
-        <!-- 空状态 - 只有当整个收藏列表为空时才显示 -->
-        <div v-else class="empty-collection">
-          <div class="empty-icon">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="80"
-              height="80"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path
-                d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"
-              ></path>
-            </svg>
-          </div>
-          <p class="empty-text">暂无收藏内容</p>
-          <router-link to="/product" class="go-shopping-btn">去逛逛</router-link>
-        </div>
       </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.user-collect-page {
-  min-height: 100vh;
-  background-color: #f8f9fa;
-}
-
 /* 面包屑导航样式 */
 .breadcrumb-nav {
-  display: flex;
-  align-items: center;
   font-size: 14px;
-  color: #666;
+  color: #606266;
   margin-bottom: 20px;
 }
 
 .breadcrumb-link {
   color: #666;
   text-decoration: none;
-  transition: color 0.3s ease;
+  transition: color 0.3s;
 }
 
 .breadcrumb-link:hover {
-  color: #333;
+  color: #66b1ff;
 }
 
 .breadcrumb-separator {
-  margin: 0 8px;
-  color: #999;
+  margin: 0 10px;
+  color: #c0c4cc;
 }
 
 .breadcrumb-current {
-  color: #ff4d4f;
+  color: #606266;
   font-weight: 500;
 }
 
-/* 用户头部区域 */
-.user-header-section {
-  background: linear-gradient(135deg, #ff4d4f 0%, #ff7a45 100%);
-  color: white;
-  padding: 40px 30px;
-  border-radius: 12px;
-  margin-bottom: 30px;
-  box-shadow: 0 4px 12px rgba(255, 77, 79, 0.3);
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.user-icon {
-  background-color: rgba(255, 255, 255, 0.2);
-  border-radius: 50%;
-  padding: 15px;
-}
-
-.avatar {
-  width: 60px;
-  height: 60px;
-  filter: brightness(0) invert(1);
-}
-
-.user-details {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.user-name {
-  font-size: 24px;
-  font-weight: bold;
-  margin: 0;
-}
-
-.user-collection-count {
-    font-size: 16px;
-    opacity: 0.9;
-    margin: 0;
+/* 移动端响应式样式 - 面包屑导航 */
+@media (max-width: 768px) {
+  .breadcrumb-nav {
+    font-size: 12px;
+    margin-bottom: 15px;
   }
-
-  /* 用户头部区域 - 响应式调整 */
-  @media (max-width: 768px) {
-    .user-header-section {
-      padding: 30px 20px;
-    }
+  
+  .breadcrumb-separator {
+    margin: 0 5px;
   }
+}
 
-/* 收藏内容区域 */
+.user-collect-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
 .collection-content-section {
-  background-color: white;
-  border-radius: 12px;
-  padding: 30px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+  background: white;
+  border-radius: 8px;
+  padding: 20px;
+}
+
+/* 移动端响应式样式 - 容器和其他UI元素 */
+@media (max-width: 768px) {
+  .user-collect-container {
+    padding: 10px;
+  }
+  
+  .collection-content-section {
+    padding: 15px;
+    border-radius: 6px;
+  }
+  
+  /* 加载状态 */
+  .loading-container {
+    padding: 40px 15px;
+  }
+  
+  .loading-spinner {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 15px;
+  }
+  
+  /* 错误状态 */
+  .error-message {
+    padding: 40px 15px;
+    margin: 15px 0;
+  }
+  
+  .error-actions {
+    margin-top: 15px;
+    gap: 10px;
+  }
+  
+  .retry-btn, .login-btn {
+    padding: 8px 16px;
+    font-size: 12px;
+  }
+  
+  /* 标题样式 */
+  .collection-title {
+    font-size: 20px;
+  }
 }
 
 .collection-header {
-  border-bottom: 2px solid #f0f0f0;
-  padding-bottom: 15px;
-  margin-bottom: 25px;
+  margin-bottom: 20px;
 }
 
 .collection-title {
-  font-size: 20px;
+  font-size: 24px;
   font-weight: bold;
   color: #333;
   margin: 0;
-  position: relative;
-  display: inline-block;
 }
 
-.collection-title::after {
-  content: '';
-  position: absolute;
-  bottom: -17px;
-  left: 0;
-  width: 60px;
-  height: 2px;
-  background-color: #ff4d4f;
-}
-
-/* 收藏列表 - 桌面端一行显示4个 */
 .collection-list {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
+  margin-bottom: 20px;
 }
 
-/* 卡片样式 - 左右结构 */
 .collection-item {
   display: flex;
-  flex-direction: column;
-  border: 1px solid #f0f0f0;
+  border: 1px solid #e0e0e0;
   border-radius: 8px;
   overflow: hidden;
-  transition: all 0.3s ease;
-  background-color: #fff;
-  min-height: 260px;
+  margin-bottom: 15px;
+  transition: box-shadow 0.3s;
 }
 
 .collection-item:hover {
-  /* transform: translateY(-2px); */
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-  border-color: #ffd7d7;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-/* 左边图片部分 */
 .product-image-container {
-  width: 100%;
-  height: 150px;
+  width: 120px;
+  height: 120px;
   overflow: hidden;
 }
 
@@ -387,351 +346,339 @@ const handleCurrentChange = (val) => {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.3s ease;
 }
 
-.collection-item:hover .product-image {
-  transform: scale(1.05);
-}
-
-/* 右边信息部分 */
 .product-info-container {
-  padding: 15px;
   flex: 1;
+  padding: 15px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
 }
 
+/* 移动端响应式样式 - 收藏列表项 */
+@media (max-width: 768px) {
+  .collection-item {
+    margin-bottom: 12px;
+  }
+  
+  .product-image-container {
+    width: 100px;
+    height: 100px;
+  }
+  
+  .product-info-container {
+    padding: 10px;
+  }
+}
+
 .product-name {
-  font-size: 16px;
-  font-weight: bold;
-  color: #333;
-  margin: 0 0 10px 0;
-  line-height: 1.4;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+    font-size: 16px;
+    font-weight: 500;
+    color: #333;
+    margin-bottom: 10px;
+  }
+
+  .product-meta {
+    margin-bottom: 15px;
+  }
+
+  .collection-date {
+    font-size: 14px;
+    color: #999;
+    margin: 0 0 8px 0;
+  }
+
+  .product-warning {
+    font-size: 13px;
+    color: #e6a23c;
+    margin: 0;
+    background-color: #fdf6ec;
+    padding: 4px 8px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+
+/* 移动端响应式样式 - 文本元素 */
+@media (max-width: 768px) {
+  .product-name {
+    font-size: 14px;
+    margin-bottom: 8px;
+  }
+  
+  .product-meta {
+    margin-bottom: 10px;
+  }
+  
+  .collection-date {
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  
+  .product-warning {
+    font-size: 11px;
+    padding: 3px 6px;
+  }
 }
 
-.collection-date {
-  color: #999;
-  font-size: 13px;
-  margin: 0 0 15px 0;
-}
-
-/* 操作按钮区域 */
 .action-buttons {
   display: flex;
   gap: 10px;
 }
 
-.view-detail-btn,
-.remove-collection-btn {
-  flex: 1;
-  padding: 8px 12px;
+.view-detail-btn, .remove-collection-btn {
+  padding: 8px 16px;
   border: none;
   border-radius: 4px;
-  font-size: 13px;
-  font-weight: 500;
   cursor: pointer;
-  transition: all 0.3s ease;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 14px;
+  transition: background-color 0.3s;
 }
 
 .view-detail-btn {
-  background-color: #ff4d4f;
+  background-color: #409eff;
   color: white;
 }
 
-.view-detail-btn:hover {
-  background-color: #ff7875;
-  transform: translateY(-1px);
+.view-detail-btn:hover:not(.disabled-btn) {
+    background-color: #66b1ff;
+  }
+
+  .disabled-btn {
+    background-color: #dcdfe6;
+    color: #c0c4cc;
+    cursor: not-allowed;
+  }
+
+  .disabled-btn:hover {
+    background-color: #dcdfe6;
+    color: #c0c4cc;
+  }
+
+  .remove-collection-btn {
+    background-color: #f56c6c;
+    color: white;
+  }
+
+  .remove-collection-btn:hover {
+    background-color: #f78989;
+  }
+
+/* 移动端响应式样式 - 按钮元素 */
+@media (max-width: 768px) {
+  .action-buttons {
+    gap: 8px;
+  }
+  
+  .view-detail-btn, .remove-collection-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+  }
 }
 
-.remove-collection-btn {
-  background-color: white;
-  color: #666;
-  border: 1px solid #ddd;
-}
-
-.remove-collection-btn:hover {
-  color: #ff4d4f;
-  border-color: #ff4d4f;
-  background-color: #fff1f0;
-}
-
-/* 分页样式 */
 .example-pagination-block {
-  margin-top: 40px;
+  margin-top: 20px;
   display: flex;
   justify-content: center;
-  align-items: center;
-  padding: 0 20px;
 }
 
-/* 红色盒子样式的分页组件 */
-:deep(.el-pagination) {
-  background-color: #fff;
-  border-radius: 0;
-  font-size: 14px;
+/* 移动端响应式样式 - 分页组件 */
+@media (max-width: 768px) {
+  .example-pagination-block {
+    margin-top: 15px;
+    padding: 0 10px;
+  }
 }
 
-/* 页码按钮样式 */
-:deep(.el-pager li) {
-  background-color: #fff;
-  border: 1px solid #e34949;
-  color: #e34949;
-  margin: 0 5px;
-  min-width: 36px;
-  height: 36px;
-  line-height: 36px;
-  border-radius: 0;
-  transition: all 0.2s ease;
+/* 加载状态 */
+.loading-container {
+  text-align: center;
+  padding: 60px 20px;
+  color: #666;
 }
 
-:deep(.el-pager li:hover:not(.disabled)) {
-  background-color: #fde8e8;
-  color: #e34949;
+.loading-spinner {
+  display: inline-block;
+  width: 40px;
+  height: 40px;
+  border: 3px solid #f3f3f3;
+  border-top: 3px solid #3498db;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin-bottom: 20px;
 }
 
-:deep(.el-pager li.active) {
-  background-color: #e34949;
-  color: #fff;
-  border-color: #e34949;
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
-/* 上一页/下一页按钮样式 */
-:deep(.btn-prev),
-:deep(.btn-next) {
-  background-color: #fff;
-  border: 1px solid #e34949;
-  color: #e34949;
-  min-width: 36px;
-  height: 36px;
-  border-radius: 0;
-  transition: all 0.2s ease;
+/* 错误状态 */
+  .error-message {
+    text-align: center;
+    padding: 60px 20px;
+    color: #f56c6c;
+    background-color: #fef0f0;
+    border-radius: 8px;
+    margin: 20px 0;
+  }
+
+  .error-actions {
+    margin-top: 20px;
+    display: flex;
+    gap: 15px;
+    justify-content: center;
+  }
+
+  .retry-btn, .login-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.3s;
+  }
+
+  .retry-btn {
+    background-color: #409eff;
+    color: white;
+  }
+
+  .retry-btn:hover {
+    background-color: #66b1ff;
+  }
+
+  .login-btn {
+    background-color: #67c23a;
+    color: white;
+  }
+
+  .login-btn:hover {
+    background-color: #85ce61;
+  }
+
+/* 用户头部区域样式 */
+.user-header-section {
+  background-color: rgba(255,0,0,0.7);
+  padding: 30px 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
 }
 
-:deep(.btn-prev:hover:not(.disabled)),
-:deep(.btn-next:hover:not(.disabled)) {
-  background-color: #fde8e8;
-  color: #e34949;
+.user-info {
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-:deep(.btn-prev.is-disabled),
-:deep(.btn-next.is-disabled) {
-  background-color: #f5f5f5;
-  color: #ccc;
-  border-color: #ddd;
+.user-details {
+  text-align: center;
+}
+
+.user-name {
+  font-size: 28px;
+  font-weight: 600;
+  color: white;
+  margin: 0 0 10px 0;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.user-collection-count {
+  font-size: 16px;
+  color: rgba(255, 255, 255, 0.9);
+  margin: 0;
+}
+
+/* 移动端响应式样式 - 用户头部区域 */
+@media (max-width: 768px) {
+  .user-header-section {
+    padding: 20px 15px;
+    margin-bottom: 15px;
+  }
+  
+  .user-name {
+    font-size: 20px;
+    margin-bottom: 8px;
+  }
+  
+  .user-collection-count {
+    font-size: 14px;
+  }
 }
 
 /* 空状态 */
-.empty-collection {
+.empty-state {
   text-align: center;
-  padding: 60px 20px;
-  color: #999;
+  padding: 120px 20px;
+  color: #909399;
+  background-color: #fafafa;
+  border-radius: 8px;
+  margin-top: 20px;
 }
 
 .empty-icon {
-  margin-bottom: 20px;
-  opacity: 0.3;
+  margin-bottom: 24px;
+  color: #e4e7ed;
 }
 
-.empty-text {
+.empty-title {
   font-size: 16px;
-  margin-bottom: 20px;
+  font-weight: 500;
+  color: #606266;
+  margin: 0 0 8px 0;
+}
+
+.empty-description {
+  font-size: 14px;
+  color: #909399;
+  margin: 0 0 24px 0;
 }
 
 .go-shopping-btn {
   display: inline-block;
-  padding: 10px 30px;
-  background-color: #ff4d4f;
+  padding: 8px 20px;
+  background-color: #409eff;
   color: white;
-  text-decoration: none;
   border-radius: 4px;
   font-size: 14px;
-  font-weight: 500;
-  transition: all 0.3s ease;
+  text-decoration: none;
+  transition: background-color 0.3s;
 }
 
 .go-shopping-btn:hover {
-  background-color: #ff7875;
-  transform: translateY(-1px);
+  background-color: #66b1ff;
+  color: white;
 }
 
-/* 响应式设计 */
-/* 中等屏幕 - 一行显示3个 */
-@media (max-width: 1200px) {
-  .collection-list {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-/* 平板设备 - 一行显示2个 */
+/* 移动端响应式样式 - 空状态 */
 @media (max-width: 768px) {
-  /* 面包屑导航 */
-  .breadcrumb-nav {
-    font-size: 12px;
+  .empty-state {
+    padding: 80px 15px;
+    margin-top: 15px;
   }
-
-  /* 用户头部 */
-  .user-header-section {
-    padding: 25px 20px;
-  }
-
-  .user-info {
-    flex-direction: column;
-    text-align: center;
-    gap: 15px;
-  }
-
-  .user-icon {
-    padding: 10px;
-  }
-
-  .avatar {
-    width: 50px;
-    height: 50px;
-  }
-
-  .user-name {
-    font-size: 20px;
-  }
-
-  .user-collection-count {
-    font-size: 14px;
-  }
-
-  /* 分页组件响应式调整 */
-  .example-pagination-block {
-    margin-top: 30px;
-    padding: 0 15px;
-  }
-
-  /* 移动端分页按钮调整 */
-  :deep(.el-pagination) {
-    font-size: 12px;
-  }
-
-  :deep(.el-pager li),
-  :deep(.btn-prev),
-  :deep(.btn-next) {
-    min-width: 30px;
-    height: 30px;
-    line-height: 30px;
-    margin: 0 3px;
-  }
-
-  /* 收藏内容 */
-  .collection-content-section {
-    padding: 20px;
-  }
-
-  .collection-title {
-    font-size: 18px;
-  }
-
-  /* 收藏列表 - 移动端一行显示2个 */
-  .collection-list {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 15px;
-  }
-
-  /* 卡片样式调整 */
-  .collection-item {
-    min-height: 240px;
-  }
-
-  .product-image-container {
-    height: 130px;
-  }
-
-  .product-info-container {
-    padding: 12px;
-  }
-
-  .product-name {
-    font-size: 14px;
-  }
-
-  .collection-date {
-    font-size: 12px;
-    margin-bottom: 12px;
-  }
-
-  .action-buttons {
-    gap: 6px;
-  }
-
-  .view-detail-btn,
-  .remove-collection-btn {
-    padding: 6px 8px;
-    font-size: 12px;
-  }
-}
-
-/* 小屏幕设备 - 保持一行2个 */
-@media (max-width: 480px) {
-  /* 更小屏幕的响应式调整 */
-  .user-header-section {
-    padding: 20px 15px;
-  }
-
-  .collection-content-section {
-    padding: 15px;
-  }
-
-  /* 保持双列布局 */
-  .collection-list {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-
-  /* 卡片样式进一步调整 */
-  .collection-item {
-    min-height: 220px;
-  }
-
-  .product-image-container {
-    height: 110px;
-  }
-
-  .product-info-container {
-    padding: 10px;
-  }
-
-  .product-name {
-    font-size: 13px;
-    margin-bottom: 8px;
-  }
-
-  .collection-date {
-    font-size: 11px;
-    margin-bottom: 10px;
-  }
-
-  .action-buttons {
-    gap: 4px;
-  }
-
-  .view-detail-btn,
-  .remove-collection-btn {
-    padding: 5px 6px;
-    font-size: 11px;
-  }
-
-  /* 空状态 */
-  .empty-collection {
-    padding: 40px 20px;
-  }
-
+  
   .empty-icon svg {
     width: 60px;
     height: 60px;
+  }
+  
+  .empty-icon {
+    margin-bottom: 16px;
+  }
+  
+  .empty-title {
+    font-size: 14px;
+    margin-bottom: 6px;
+  }
+  
+  .empty-description {
+    font-size: 12px;
+    margin-bottom: 16px;
+  }
+  
+  .go-shopping-btn {
+    padding: 6px 16px;
+    font-size: 12px;
   }
 }
 </style>

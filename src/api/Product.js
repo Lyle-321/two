@@ -31,6 +31,71 @@ export const getProductListByBrandIdPage = (data) => {
   })
 }
 
+// 添加产品
+export const addProduct = (params) => {
+  return request.post('/product/add', params);
+}
+
+// 删除产品
+export const deleteProduct = (id) => {
+  return request.delete(`/product/delete/${id}`);
+}
+
+// 添加产品详情
+export const addProductDetail = (params) => {
+  return request.post('/productDetail/add', params);
+}
+
+
+// 添加产品属性
+export const addProductAttribute = ({ productId, name, value }) => {
+  return request.post('/productAttribute/add', { productId, name, value });
+}
+// 删除产品属性
+export const deleteProductAttribute = (id) => {
+  return request.delete(`/productAttribute/delete/${id}`);
+}
+// 更新产品属性
+export const updateProductAttribute = (params) => {
+  return request.post('/productAttribute/update', params);
+}
+
+
+
+// 通过产品id获取产品详情
+export const getProductDetailById = (id) => {
+  return request({
+    url: `/productDetail/selectById/${id}`,
+    method: 'get'
+  })
+}
+
+// 更新产品详情
+export const updateProductDetail = (params) => {
+  return request.post('/productDetail/update', params);
+}
+
+// 通过id获取产品属性的内容
+export const getProductAttributesById = (id) => {
+  return request({
+    url: `/product/selectById/${id}`,
+    method: 'get'
+  })
+}
+
+// 通过产品id获取产品全部信息
+export const getProductDetailAllById = (id) => {
+  return request({
+    url: `/product/selectById/${id}`,
+    method: 'get'
+  })
+}
+
+
+
+
+
+
 
 // 获取产品全部分类
 export const getProductClassification = () => {

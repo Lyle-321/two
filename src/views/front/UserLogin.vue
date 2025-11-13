@@ -2,8 +2,10 @@
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { login, register } from '@/api/User'
+import { useUserStore } from '@/stores/modules/user.js'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 // 表单状态
 const activeTab = ref('login') // 'login' 或 'register'
@@ -152,12 +154,15 @@ const handleLogin = async () => {
 
     // 登录成功
     console.log('登录成功')
-
-    // 存储用户信息（实际项目中应使用localStorage或Cookie）
-    if (loginForm.remember) {
-      // 记住登录状态
-      console.log('记住登录状态')
-      localStorage.setItem('rememberUser', loginForm.username)
+    
+    // 检查响应格式是否正确
+    if (response && response.code === '200' && response.data) {
+      // 先清除之前的用户信息
+      userStore.removeUser()
+      // 使用Pinia存储用户信息
+      userStore.setUser(response.data)
+      console.log('用户信息已保存到Pinia:', response.data)
+      
     }
 
     // 跳转到首页或之前的页面

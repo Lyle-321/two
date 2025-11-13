@@ -21,6 +21,17 @@ export const updateAdvertisement = (params) => {
 // 删除广告信息
 export const deleteAdvertisement = id => request.delete(`/advertisement/delete/${id}`)
 
+
+
+
+
+
+
+
+
+
+
+
 // 文件上传 - 支持multipart/form-data格式
 export const uploadFile = (file) => {
   const formData = new FormData()
@@ -32,6 +43,17 @@ export const uploadFile = (file) => {
     data: formData,
     headers: {
       'X-File-Upload': 'true'
+    }
+  })
+}
+
+// 文件图片删除 - 使用Query参数flag
+export const deleteFile = (flag) => {
+  return request({
+    url: '/files/delete',
+    method: 'delete',
+    params: {
+      flag
     }
   })
 }

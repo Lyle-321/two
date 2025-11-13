@@ -103,6 +103,16 @@ const router = createRouter({
           name: 'ArticleAdmin',
           component: () => import('@/views/admin/ArticleAdmin/ArticleAdmin.vue'),
         },
+        {
+          path: '/admin/ArticleAdmin/ArticleDetail',
+          name: 'ArticleDetail',
+          component: () => import('@/views/admin/ArticleAdmin/ArticleDetail.vue'),
+        },
+        {
+          path: '/MessageManagement',
+          name: 'MessageManagement',
+          component: () => import('@/views/admin/MessageManagement.vue'),
+        },
       ],
     },
   ],

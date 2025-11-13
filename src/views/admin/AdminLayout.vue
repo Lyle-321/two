@@ -64,6 +64,7 @@ const updateActiveMenuItem = () => {
     '/AnnouncementManagement': '广告管理',
     '/DataManagement': '数据管理',
     '/UserManagement': '用户管理',
+    '/MessageManagement': '留言管理',
   }
 
   // 查找匹配的菜单项
@@ -181,6 +182,13 @@ onMounted(() => {
           @click="handleMainItemClick('/UserManagement', '用户管理')"
         >
           用户管理
+        </div>
+        <div
+          class="item"
+          :class="{ active: activeMainItem === '留言管理' }"
+          @click="handleMainItemClick('/MessageManagement', '留言管理')"
+        >
+          留言管理
         </div>
       </div>
       <div class="main-content">

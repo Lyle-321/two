@@ -1,66 +1,133 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import {getAllAdvertisements} from '@/api/Advertisement'
+import {getProductClassification, getProductListByBrandIdPage} from '@/api/Product'
 
 // 按钮状态管理
 const activeButton = ref('wangdian')
 const activeSubCategory = ref('')
 const router = useRouter()
 
-// 导入背景图片
-import wangdianImg from '@/assets/wangdian.png'
-import baixingImg from '@/assets/baixing.png'
-import mingjiImg from '@/assets/mingji.png'
-
-// 背景图数据
-const backgroundImages = {
-  wangdian: wangdianImg,
-  baixingzong: baixingImg,
-  mingjiadianxin: mingjiImg,
-}
-
-// 计算当前背景图
-const currentBackgroundImage = computed(() => {
-  return backgroundImages[activeButton.value] || wangdianImg
+// 提交获取产品列表
+const toform = ref({
+  pageNum: 1,
+  pageSize: 8,
+  brandId: '',
+  categoryId: ''
 })
 
-// 子分类数据
-const subCategories = {
-  wangdian: [
-    { id: 'wd0', name: '全部' },
-    { id: 'wd1', name: '传统佛跳墙' },
-    { id: 'wd2', name: '精品礼盒' },
-    { id: 'wd3', name: '节日限定' },
-  ],
-  baixingzong: [
-    { id: 'bxz1', name: '经典肉粽' },
-    { id: 'bxz2', name: '素食粽子' },
-    { id: 'bxz3', name: '特色口味' },
-  ],
-  mingjiadianxin: [
-    { id: 'mjd1', name: '传统糕点' },
-    { id: 'mjd2', name: '西式点心' },
-    { id: 'mjd3', name: '伴手礼盒' },
-  ],
+const productList = ref({})
+const loading = ref(false)
+
+// 发生请求
+const getProductList = async () => {
+  loading.value = true
+  try {
+    const res = await getProductListByBrandIdPage(toform.value)
+    productList.value = res.data || { records: [] }
+    console.log('产品列表:', productList.value)
+  } catch (error) {
+    console.error('获取产品列表失败:', error)
+    productList.value = { records: [] }
+  } finally {
+    loading.value = false
+  }
 }
 
-// 导航到详情页并传递参数
-const navigateToDetail = (brand, productId) => {
-  // 映射品牌到对应的参数值
-  let brandCode = 1 // 默认王殿
-  if (brand === 'baixingzong') {
-    brandCode = 2
-  } else if (brand === 'mingjiadianxin') {
-    brandCode = 3
-  }
 
+
+// 介绍页面广告
+const advertisements = ref([])
+
+// 发送请求
+ const getallAdvertisements = async () => {
+  const res = await getAllAdvertisements()
+  advertisements.value = res.data.filter(item => item.position === '品牌页')
+  console.log('品牌页广告:', advertisements.value)
+}
+
+// 调用函数获取广告
+getallAdvertisements()
+
+
+
+//三大品牌分类
+// 王殿
+const wangdianclass = ref([])
+// 百姓粽
+const baixingzongclass = ref([])
+// 铭记家电心
+const mingjiadianxinclass = ref([])
+
+const getAllClass = async () => {
+  const res = await getProductClassification()
+  wangdianclass.value = res.data.filter(item => item.brandId === 1)
+  baixingzongclass.value = res.data.filter(item => item.brandId === 2)
+  mingjiadianxinclass.value = res.data.filter(item => item.brandId === 3)
+}
+// 调用函数获取分类
+getAllClass()
+
+
+
+// 计算当前背景图 - 使用广告图片
+const currentBackgroundImage = computed(() => {
+  // 清理URL函数 - 移除空格和反引号
+  const cleanUrl = (url) => {
+    if (!url) return ''
+    return url.replace(/[`\s]/g, '')
+  }
+  
+  // 根据不同页面返回对应的广告图片
+  const imageMap = {
+    wangdian: cleanUrl(advertisements.value.find(ad => ad.id === 6)?.imageUrl) || '',
+    baixingzong: cleanUrl(advertisements.value.find(ad => ad.id === 5)?.imageUrl) || '',
+    mingjiadianxin: cleanUrl(advertisements.value.find(ad => ad.id === 4)?.imageUrl) || ''
+  }
+  
+  return imageMap[activeButton.value] || ''
+})
+
+// 计算属性：根据当前选中的品牌返回对应的子分类数据
+const subCategories = computed(() => {
+  const baseSubCategories = {
+    wangdian: [
+      { id: 'wd0', name: '全部' },
+      ...wangdianclass.value.map(item => ({
+        id: `wd${item.id}`,
+        name: item.name,
+        originalId: item.id
+      }))
+    ],
+    baixingzong: [
+      { id: 'bxz0', name: '全部' },
+      ...baixingzongclass.value.map(item => ({
+        id: `bxz${item.id}`,
+        name: item.name,
+        originalId: item.id
+      }))
+    ],
+    mingjiadianxin: [
+      { id: 'mjd0', name: '全部' },
+      ...mingjiadianxinclass.value.map(item => ({
+        id: `mjd${item.id}`,
+        name: item.name,
+        originalId: item.id
+      }))
+    ]
+  }
+  
+  return baseSubCategories
+})
+
+// 导航到详情页并传递参数
+const navigateToDetail = (productId) => {
   // 跳转到详情页并携带参数
   router.push({
     path: '/food-details',
     query: {
-      brand: brandCode,
       productId: productId,
-      subCategory: activeSubCategory.value,
     },
   })
 }
@@ -69,21 +136,73 @@ const navigateToDetail = (brand, productId) => {
 const changeCategory = (category) => {
   activeButton.value = category
   // 切换主分类时默认选中第一个子分类
-  if (subCategories[category] && subCategories[category].length > 0) {
-    activeSubCategory.value = subCategories[category][0].id
+  const categories = subCategories.value
+  if (categories[category] && categories[category].length > 0) {
+    activeSubCategory.value = categories[category][0].id
   } else {
     activeSubCategory.value = ''
   }
+  
+  // 更新brandId
+  if (category === 'wangdian') {
+    toform.value.brandId = '1'
+  } else if (category === 'baixingzong') {
+    toform.value.brandId = '2'
+  } else if (category === 'mingjiadianxin') {
+    toform.value.brandId = '3'
+  }
+  
+  // 获取选中的子分类的originalId
+  const selectedSubCategory = categories[category]?.find(sub => sub.id === activeSubCategory.value)
+  toform.value.categoryId = selectedSubCategory?.originalId || ''
+  
+  // 重置页码
+  toform.value.pageNum = 1
+  
+  // 重新获取产品列表
+  getProductList()
 }
 
 // 切换子分类
 const changeSubCategory = (subCategoryId) => {
   activeSubCategory.value = subCategoryId
+  
+  // 获取选中的子分类的originalId
+  const categories = subCategories.value
+  const selectedSubCategory = categories[activeButton.value]?.find(sub => sub.id === subCategoryId)
+  toform.value.categoryId = selectedSubCategory?.originalId || ''
+  
+  // 重置页码
+  toform.value.pageNum = 1
+  
+  // 重新获取产品列表
+  getProductList()
 }
 
 // 组件加载时默认选中第一个子分类
-if (subCategories[activeButton.value] && subCategories[activeButton.value].length > 0) {
-  activeSubCategory.value = subCategories[activeButton.value][0].id
+if (subCategories.value[activeButton.value] && subCategories.value[activeButton.value].length > 0) {
+  activeSubCategory.value = subCategories.value[activeButton.value][0].id
+  
+  // 初始化时设置默认的brandId和categoryId
+  if (activeButton.value === 'wangdian') {
+    toform.value.brandId = '1'
+  } else if (activeButton.value === 'baixingzong') {
+    toform.value.brandId = '2'
+  } else if (activeButton.value === 'mingjiadianxin') {
+    toform.value.brandId = '3'
+  }
+  
+  const selectedSubCategory = subCategories.value[activeButton.value].find(sub => sub.id === activeSubCategory.value)
+  toform.value.categoryId = selectedSubCategory?.originalId || ''
+  
+  // 初始加载产品列表
+  getProductList()
+}
+
+// 处理页码变化
+const handlePageChange = (current) => {
+  toform.value.pageNum = current
+  getProductList()
 }
 </script>
 
@@ -148,77 +267,44 @@ if (subCategories[activeButton.value] && subCategories[activeButton.value].lengt
       <!-- 主体内容 -->
       <div class="contect">
         <div class="card-grid">
-          <!-- 卡片内容 -->
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 1)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
+          <!-- 加载状态 -->
+          <div v-if="loading" class="empty-state">
+            <p>加载中...</p>
+          </div>
+          
+          <!-- 动态渲染产品卡片 -->
+          <template v-else>
+            <div v-for="product in productList.records" :key="product.id" class="card-item">
+              <div class="card" @click="navigateToDetail(product.id)">
+                <img 
+                  :src="product.image ? product.image : '@/assets/fotiaoq.jpg'" 
+                  class="card-img-top" 
+                  :alt="product.name" 
+                />
+                <div class="card-body">
+                  <h5 class="card-title">{{ product.name }}</h5>
+                </div>
               </div>
             </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 2)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
+            
+            <!-- 空状态处理 -->
+            <div v-if="!productList.records || productList.records.length === 0" class="empty-state">
+              <p>暂无产品数据</p>
             </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 3)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 4)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 5)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 6)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 7)">
-              <img src="@/assets/fotiaoq.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
-          <div class="card-item">
-            <div class="card" @click="navigateToDetail(activeButton, 8)">
-              <img src="@/assets/ping.jpg" class="card-img-top" alt="..." />
-              <div class="card-body">
-                <h5 class="card-title">佛跳墙</h5>
-              </div>
-            </div>
-          </div>
+          </template>
         </div>
       </div>
     </div>
   </div>
   <div class="example-pagination-block">
-    <el-pagination :page-size="20" :pager-count="5" layout="prev, pager, next" :total="1000" />
+    <el-pagination 
+      :page-size="toform.pageSize" 
+      :pager-count="5" 
+      layout="prev, pager, next, jumper, ->, total" 
+      :total="productList.total || 0"
+      :current-page="toform.pageNum"
+      @current-change="handlePageChange"
+    />
   </div>
 </template>
 
@@ -282,11 +368,48 @@ if (subCategories[activeButton.value] && subCategories[activeButton.value].lengt
 
 /* 卡片标题 - 文字居中 */
 .card-title {
-  margin: 0;
+  margin: 0 0 8px 0;
   font-size: 16px;
   font-weight: 600;
   color: #333;
   text-align: center; /* 确保标题居中 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 卡片描述 */
+.card-description {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  color: #666;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 卡片品牌 */
+.card-brand {
+  font-size: 12px;
+  color: #999;
+  text-align: center;
+}
+
+/* 空状态样式 */
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px;
+  color: #999;
+  font-size: 16px;
+}
+
+/* 分页样式 */
+.example-pagination-block {
+  margin-top: 40px;
+  text-align: center;
+  padding-bottom: 40px;
 }
 
 .card:hover {

@@ -29,3 +29,14 @@ export const getUserList = (params) => {
     params: params
   })
 }
+
+
+
+// 通过用户id获取用户收藏分页列表
+export const getUserFavoriteList = (params) => {
+  return request({
+    url: '/userFavorite/selectPage',
+    method: 'get',
+    params: params
+  })
+}

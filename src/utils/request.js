@@ -1,5 +1,10 @@
 import axios from 'axios'
 
+// 当后端自动将token设置到cookie时，前端需要的关键配置：
+// 1. withCredentials: true - 允许浏览器接收并在后续请求中发送后端设置的cookie
+// 2. 从cookie中提取token的功能 - 用于添加到Authorization头
+// 3. 跨域情况下后端需配置CORS允许credentials
+
 // 从cookie中获取token的函数
 function getTokenFromCookie() {
   try {
@@ -42,7 +47,8 @@ function saveTokenToStorage(token) {
 // 创建axios实例
 const request = axios.create({
   baseURL: 'http://116.198.205.248:8081/', // 配置baseURL指向指定地址
-  timeout: 10000 // 请求超时时间
+  timeout: 10000, // 请求超时时间
+  withCredentials: true // 启用跨域请求时携带凭证(cookies) - 重要：允许接收和发送后端设置的cookie
 })
 
 // 请求拦截器
@@ -76,6 +82,11 @@ request.interceptors.request.use(
         config.headers['Authorization'] = token
       }
     }
+    
+    // 添加注释说明当前的token处理策略
+    // 1. 系统会自动从cookie中获取token并添加到请求头
+    // 2. 如果cookie中没有token，则尝试从localStorage获取
+    // 3. 确保所有需要认证的请求都携带正确的Authorization头
 
     return config
   },
@@ -88,8 +99,12 @@ request.interceptors.request.use(
 // 响应拦截器
 request.interceptors.response.use(
   (response) => {
+    // 当后端自动设置token到cookie时：
+    // 1. withCredentials: true配置确保浏览器自动保存这些cookie
+    // 2. 不需要手动处理Set-Cookie响应头，浏览器会自动处理
+    // 3. 后续请求会自动携带这些cookie（由于withCredentials设置）
     const res = response.data
-    
+    console.log('响应数据:', response)
     // 如果响应中包含token，则保存到localStorage作为备份
     if (res && (res.token || res.data?.token)) {
       const token = res.token || res.data.token

@@ -1,3 +1,33 @@
+<script setup>
+import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+import { getProductDetailAllById } from '@/api/Product'
+
+// 产品详情数据
+const productDetail = ref({})
+const route = useRoute()
+
+// 进页面发送请求
+onMounted(async () => {
+   window.scrollTo(0, 0)
+  const productId = route.query.productId
+  const response = await getProductDetailAllById(productId)
+  productDetail.value = response.data
+})
+// 收藏状态管理
+const isFavorite = ref(false)
+
+// 切换收藏状态
+const toggleFavorite = () => {
+  isFavorite.value = !isFavorite.value
+  // 实际项目中这里会调用API保存收藏状态
+  console.log('收藏状态:', isFavorite.value)
+}
+
+
+</script>
+
+
 <template>
   <div class="container">
     <!-- 面包屑导航 -->
@@ -150,38 +180,6 @@
     </div>
   </div>
 </template>
-
-<script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
-
-// 收藏状态管理
-const isFavorite = ref(false)
-
-// 切换收藏状态
-const toggleFavorite = () => {
-  isFavorite.value = !isFavorite.value
-  // 实际项目中这里会调用API保存收藏状态
-  console.log('收藏状态:', isFavorite.value)
-}
-
-const route = useRoute()
-const productId = ref(null)
-
-onMounted(() => {
-  // 页面加载时滚动到顶部
-  window.scrollTo(0, 0)
-  
-  // 获取路由参数
-  const id = route.query.id
-  if (id) {
-    productId.value = id
-    console.log(`加载产品ID: ${productId.value}`)
-    // 实际项目中这里会调用API获取产品详情
-  }
-})
-</script>
-
 <style scoped>
 /* 面包屑导航样式 */
 .breadcrumb-nav {

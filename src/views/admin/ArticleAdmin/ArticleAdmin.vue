@@ -3,73 +3,30 @@ import { ref, onMounted } from 'vue'
 import { ElButton, ElInput, ElSelect, ElOption, ElTable, ElTableColumn, ElPagination, ElDialog, ElForm, ElFormItem, ElSwitch, ElMessageBox, ElMessage } from 'element-plus'
 import { Plus, Edit, Delete, Search } from '@element-plus/icons-vue'
 import { getArticleList } from '@/api/Article.js'
+import { useRouter } from 'vue-router'
 
 // 响应式数据
 const articleList = ref([]) // 文章列表
 const total = ref(0) // 总数
 const currentPage = ref(1) // 当前页码
 const pageSize = ref(10) // 每页条数
-const showAddForm = ref(false) // 是否显示添加表单
-const showEditForm = ref(false) // 是否显示编辑表单
 const loading = ref(false) // 加载状态
-const dialogLoading = ref(false) // 表单加载状态
 const currentArticleId = ref(null) // 当前编辑的文章ID
 
-// 表单数据
-const formData = ref({
-  title: '',
-  brandName: '',
-  articleCategoryName: '',
-  content: '',
-  publishStatus: 72 // 默认已发布
-})
+// 路由
+const router = useRouter()
 
-// 编辑表单数据
-const editFormData = ref({
-  title: '',
-  brandName: '',
-  articleCategoryName: '',
-  content: '',
-  publishStatus: 72
-})
-
-// 编辑表单引用
-const editFormRef = ref(null)
-
-// 表单验证规则
-const formRules = {
-  title: [
-    { required: true, message: '请输入文章标题', trigger: 'blur' },
-    { min: 1, max: 100, message: '标题长度在 1 到 100 个字符', trigger: 'blur' }
-  ],
-  brandName: [
-    { required: true, message: '请选择文章品牌', trigger: 'change' }
-  ],
-  articleCategoryName: [
-    { required: true, message: '请选择文章分类', trigger: 'change' }
-  ],
-  content: [
-    { required: true, message: '请输入文章内容', trigger: 'blur' }
-  ]
+// 根据brandId获取品牌名称的函数
+const getBrandNameByBrandId = (brandId) => {
+  const brandMap = {
+    1: '王殿',
+    2: '百姓粽',
+    3: '铭记家点心'
+  }
+  return brandMap[brandId] || ''
 }
 
-// 品牌选项
-const brandOptions = [
-  { label: '伊利', value: '伊利' },
-  { label: '可口可乐', value: '可口可乐' },
-  { label: '百事可乐', value: '百事可乐' },
-  { label: '旺仔', value: '旺仔' }
-]
-
-// 文章分类选项
-const articleCategoryOptions = [
-  { label: '分类1', value: '分类1' },
-  { label: '分类2', value: '分类2' },
-  { label: '分类3', value: '分类3' }
-]
-
-// 表单引用
-const formRef = ref(null)
+// 路由已在前面定义
 
 // 筛选条件
 const mainCategory = ref('') // 主分类
@@ -105,126 +62,25 @@ const handleReset = () => {
   loadArticleList()
 }
 
-// 显示添加表单
+// 显示添加表单 - 跳转到详情页
 const showAddArticleForm = () => {
-  // 重置表单
-  resetForm()
-  showAddForm.value = true
+  // 跳转到文章详情页
+  router.push('/admin/ArticleAdmin/ArticleDetail')
 } 
 
-// 重置表单
-const resetForm = () => {
-  if (formRef.value) {
-    formRef.value.resetFields()
-  }
-  formData.value = {
-    title: '',
-    brandName: '',
-    articleCategoryName: '',
-    content: '',
-    publishStatus: 72
-  }
-}
+// 表单相关方法已移除，现在通过路由跳转到ArticleDetail.vue处理添加和编辑
 
-// 关闭表单
-const closeForm = () => {
-  showAddForm.value = false
-  resetForm()
-}
-
-// 关闭编辑表单
-const closeEditForm = () => {
-  showEditForm.value = false
-  currentArticleId.value = null
-  // 重置编辑表单
-  if (editFormRef.value) {
-    editFormRef.value.resetFields()
-  }
-}
-
-// 提交表单
-const submitForm = async () => {
-  try {
-    // 表单验证
-    await formRef.value.validate()
-    
-    dialogLoading.value = true
-    
-    // 模拟提交数据
-    console.log('提交的表单数据:', formData.value)
-    
-    // 模拟API调用延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-    
-    ElMessage.success('文章添加成功')
-    
-    // 关闭表单
-    closeForm()
-    
-    // 重新加载列表
-    loadArticleList()
-    
-  } catch (error) {
-    if (error !== false) { // 排除表单验证失败的情况
-      console.error('提交表单失败:', error)
-      ElMessage.error('添加文章失败')
-    }
-  } finally {
-    dialogLoading.value = false
-  }
-}
-
-// 提交编辑表单
-const submitEditForm = async () => {
-  try {
-    // 表单验证
-    await editFormRef.value.validate()
-    
-    dialogLoading.value = true
-    
-    // 模拟提交数据
-    const submitData = {
-      ...editFormData.value,
-      id: currentArticleId.value
-    }
-    console.log('提交的编辑数据:', submitData)
-    
-    // 模拟API调用延迟
-    await new Promise(resolve => setTimeout(resolve, 500))
-    
-    ElMessage.success('文章编辑成功')
-    
-    // 关闭表单
-    closeEditForm()
-    
-    // 重新加载列表
-    loadArticleList()
-    
-  } catch (error) {
-    if (error !== false) { // 排除表单验证失败的情况
-      console.error('提交编辑表单失败:', error)
-      ElMessage.error('编辑文章失败')
-    }
-  } finally {
-    dialogLoading.value = false
-  }
-}
-
-// 处理编辑
+// 处理编辑 - 跳转到详情页
 const handleEdit = (row) => {
   console.log('编辑文章:', row)
-  // 设置当前编辑的文章ID
-  currentArticleId.value = row.id
-  // 填充编辑表单数据
-  editFormData.value = {
-    title: row.title,
-    brandName: row.brandName,
-    articleCategoryName: row.articleCategoryName,
-    content: row.content || '',
-    publishStatus: row.publishStatus
-  }
-  // 显示编辑表单
-  showEditForm.value = true
+  // 跳转到文章详情页并传递文章ID和操作类型
+  router.push({
+    path: '/admin/ArticleAdmin/ArticleDetail',
+    query: {
+      id: row.id,
+      method: 'edit'
+    }
+  })
 }
 
 // 处理删除
@@ -369,13 +225,21 @@ onMounted(() => {
             <span class="article-title" :title="scope.row.title">{{ scope.row.title }}</span>
           </template>
         </el-table-column>
-        <el-table-column prop="brandName" label="文章品牌" width="120" align="center"></el-table-column>
+        <el-table-column label="文章品牌" width="120" align="center">
+          <template #default="scope">
+            {{ getBrandNameByBrandId(scope.row.brandId) || scope.row.brandName || '-' }}
+          </template>
+        </el-table-column>
         <el-table-column prop="articleCategoryName" label="文章分类" width="120" align="center"></el-table-column>
-        <el-table-column prop="viewCount" label="查看人数" width="100" align="center"></el-table-column>
+        <el-table-column label="查看人数" width="100" align="center">
+          <template #default="scope">
+            {{ scope.row.viewCount || 0 }}
+          </template>
+        </el-table-column>
         <el-table-column prop="publishStatus" label="发布状态" width="120" align="center">
           <template #default="scope">
-            <span :class="['status-tag', scope.row.publishStatus === 72 ? 'status-published' : 'status-draft']">
-              {{ scope.row.publishStatus === 72 ? '已发布' : '草稿' }}
+            <span :class="['status-tag', scope.row.publishStatus === 1 ? 'status-published' : 'status-draft']">
+              {{ scope.row.publishStatus === 1 ? '已发布' : '草稿' }}
             </span>
           </template>
         </el-table-column>
@@ -407,113 +271,7 @@ onMounted(() => {
       </div>
     </div>
     
-    <!-- 添加文章表单对话框 -->
-    <el-dialog
-      v-model="showAddForm"
-      title="添加文章"
-      width="600px"
-      :before-close="closeForm"
-      :close-on-click-modal="false"
-      :close-on-press-escape="false"
-    >
-      <el-form
-        ref="formRef"
-        :model="formData"
-        :rules="formRules"
-        label-width="100px"
-      >
-        <el-form-item label="文章标题" prop="title">
-          <el-input v-model="formData.title" placeholder="请输入文章标题"></el-input>
-        </el-form-item>
-        <el-form-item label="文章品牌" prop="brandName">
-          <el-select v-model="formData.brandName" placeholder="请选择文章品牌">
-            <el-option v-for="option in brandOptions" :key="option.value" :label="option.label" :value="option.value"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="文章分类" prop="articleCategoryName">
-          <el-select v-model="formData.articleCategoryName" placeholder="请选择文章分类">
-            <el-option v-for="option in articleCategoryOptions" :key="option.value" :label="option.label" :value="option.value"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="发布状态" prop="publishStatus">
-          <el-switch
-            v-model="formData.publishStatus"
-            active-value="72"
-            inactive-value="88"
-            active-text="已发布"
-            inactive-text="草稿"
-          ></el-switch>
-        </el-form-item>
-        <el-form-item label="文章内容" prop="content">
-          <el-input
-            v-model="formData.content"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入文章内容"
-          ></el-input>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="closeForm">取消</el-button>
-        <el-button type="primary" @click="submitForm" :loading="dialogLoading">
-          确定
-        </el-button>
-      </template>
-    </el-dialog>
-    
-    <!-- 编辑文章表单对话框 -->
-    <el-dialog
-      v-model="showEditForm"
-      title="编辑文章"
-      width="600px"
-      :before-close="closeEditForm"
-      :close-on-click-modal="false"
-      :close-on-press-escape="false"
-    >
-      <el-form
-        ref="editFormRef"
-        :model="editFormData"
-        :rules="formRules"
-        label-width="100px"
-      >
-        <el-form-item label="文章标题" prop="title">
-          <el-input v-model="editFormData.title" placeholder="请输入文章标题"></el-input>
-        </el-form-item>
-        <el-form-item label="文章品牌" prop="brandName">
-          <el-select v-model="editFormData.brandName" placeholder="请选择文章品牌">
-            <el-option v-for="option in brandOptions" :key="option.value" :label="option.label" :value="option.value"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="文章分类" prop="articleCategoryName">
-          <el-select v-model="editFormData.articleCategoryName" placeholder="请选择文章分类">
-            <el-option v-for="option in articleCategoryOptions" :key="option.value" :label="option.label" :value="option.value"></el-option>
-          </el-select>
-        </el-form-item>
-        <el-form-item label="发布状态" prop="publishStatus">
-          <el-switch
-            v-model="editFormData.publishStatus"
-            active-value="72"
-            inactive-value="88"
-            active-text="已发布"
-            inactive-text="草稿"
-          ></el-switch>
-        </el-form-item>
-        <el-form-item label="文章内容" prop="content">
-          <el-input
-            v-model="editFormData.content"
-            type="textarea"
-            :rows="4"
-            placeholder="请输入文章内容"
-          ></el-input>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="closeEditForm">取消</el-button>
-        <el-button type="primary" @click="submitEditForm" :loading="dialogLoading">
-          确定
-        </el-button>
-      </template>
-    </el-dialog>
+    <!-- 表单对话框已移除，现在通过路由跳转到ArticleDetail.vue处理添加和编辑 -->
   </div>
 </template>
 
