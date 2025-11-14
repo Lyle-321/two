@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { getAllAdvertisements } from '@/api/Advertisement'
+import { getProductList } from '@/api/Product'
 
 // 控制标签切换
 const activeTab = ref(0) //默认选中王殿品牌产品
@@ -32,6 +33,39 @@ const getbanner = async () => {
     console.error('获取轮播图失败:', error)
   }
 }
+
+// 新品上市模块数据
+// 王殿
+const newwang = ref([])
+// 百姓粽
+const newbaixin = ref([])
+// 铭记家点心 
+const newremember = ref([])
+
+// 获取
+const getnewpro =async () => {
+  const res = await getProductList()
+  // 处理数据，根据brandId字段分类
+  newwang.value = res.data.filter(item => item.brandId === 1).slice(-3)  
+  console.log(newwang.value)
+  newbaixin.value = res.data.filter(item => item.brandId === 2).slice(-3)
+  console.log(newbaixin.value)
+  newremember.value = res.data.filter(item => item.brandId === 3).slice(-3)
+  console.log(newremember.value)
+}
+
+
+getnewpro()
+
+
+
+
+// 资讯板块信息
+
+
+
+
+
 
 // 合并onMounted钩子，避免重复
 onMounted(async () => {
@@ -301,60 +335,30 @@ const handleTabClick = (index) => {
         <div class="show">
           <!-- 王殿品牌产品 -->
           <div class="item" v-if="activeTab === 0">
-            <div class="card">
-              <img src="@/assets/fotiaoq.jpg" alt="王殿品牌佛跳墙" />
-              <h3>王殿佛跳墙</h3>
+            <div class="card" v-for="item in newwang" :key="item.id">
+              <img :src="item.image" alt="王殿品牌佛跳墙" />
+              <h3 style="text-align: center;">{{ item.name }}</h3>
               <p>
-                坛启荤香飘四邻，佛闻弃禅跳墙来，闽菜魁首噶发嘎嘎发卡号发客户付款哈开发哈克回复。
+                {{ item.description }}
               </p>
-            </div>
-            <div class="card">
-              <img src="@/assets/fotiaoq.jpg" alt="王殿品牌珍品佛跳墙" />
-              <h3>王殿珍品佛跳墙</h3>
-              <p>甄选多种山珍海味，传统工艺精心熬制。</p>
-            </div>
-            <div class="card">
-              <img src="@/assets/fotiaoq.jpg" alt="王殿品牌经典佛跳墙" />
-              <h3>王殿经典佛跳墙</h3>
-              <p>传承百年配方，匠心制作，地道福州风味。</p>
             </div>
           </div>
 
           <!-- 百姓粽产品 -->
           <div class="item" v-else-if="activeTab === 1">
-            <div class="card">
-              <img src="@/assets/zongzi.jpg" alt="百姓粽鲜肉粽" />
-              <h3>百姓鲜肉粽</h3>
-              <p>精选糯米，新鲜五花肉，传统工艺制作。</p>
-            </div>
-            <div class="card">
-              <img src="@/assets/zongzi.jpg" alt="百姓粽豆沙粽" />
-              <h3>百姓豆沙粽</h3>
-              <p>香甜红豆沙，软糯口感，甜而不腻。</p>
-            </div>
-            <div class="card">
-              <img src="@/assets/zongzi.jpg" alt="百姓粽咸蛋黄粽" />
-              <h3>百姓咸蛋黄粽</h3>
-              <p>咸香可口，蛋黄流油，风味独特。</p>
+            <div class="card" v-for="item in newbaixin" :key="item.id">
+              <img :src="item.image" alt="百姓粽鲜肉粽" />
+              <h3 style="text-align: center;">{{ item.name }}</h3>
+              <p>{{ item.description }}</p>
             </div>
           </div>
 
           <!-- remember家点心产品 -->
           <div class="item" v-else-if="activeTab === 2">
-            <div class="card">
-              <img src="@/assets/ping.jpg" alt="铭记家奶黄包" />
-              <h3>铭记家奶黄包</h3>
-              <p>软糯外皮，香甜奶黄馅，口感丰富。</p>
-            </div>
-            <div class="card">
-              <img src="@/assets/ping.jpg" alt="铭记家流沙包" />
-              <h3>铭记家流沙包</h3>
-              <p>口感绵密，咸甜适中，经典粤式点心。</p>
-            </div>
-            <div class="card">
-              <img src="@/assets/ping.jpg" alt="铭记家叉烧包" />
-              <h3>铭记家叉烧包</h3> 
-              <p>精选叉烧，肉质鲜嫩，风味十足。</p>
+            <div class="card" v-for="item in newremember" :key="item.id">
+              <img :src="item.image" alt="铭记家奶黄包" />
+              <h3 style="text-align: center;">{{ item.name }}</h3>
+              <p>{{ item.description }}</p>
             </div>
           </div>
         </div>

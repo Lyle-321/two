@@ -1,188 +1,415 @@
 <script setup>
-import { reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, onMounted } from 'vue'
+import { ElMessage, ElSkeleton } from 'element-plus'
+import { getUserById, updateUserById } from '@/api/User.js'
+import { uploadFile, deleteFile } from '@/api/Advertisement.js'
 
-// 表单数据
-const formData = reactive({
-  name: '',
+// 用户信息
+const userInfo = ref(null)
+const loading = ref(true)
+const editing = ref(false)
+
+// 编辑表单数据
+const editForm = ref({
+  id: '',
+  nickname: '',
   email: '',
   phone: '',
-  subject: '',
-  content: '',
+  avatar: ''
 })
 
-// 表单验证规则
-const rules = {
-  name: [
-    { required: true, message: '请输入您的姓名', trigger: 'blur' },
-    { min: 2, max: 20, message: '姓名长度在 2 到 20 个字符', trigger: 'blur' },
-  ],
-  email: [
-    { required: true, message: '请输入邮箱地址', trigger: 'blur' },
-    { type: 'email', message: '请输入正确的邮箱地址', trigger: 'blur' },
-  ],
-  phone: [
-    { required: true, message: '请输入手机号码', trigger: 'blur' },
-    { pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号码', trigger: 'blur' },
-  ],
-  subject: [
-    { required: true, message: '请输入留言主题', trigger: 'blur' },
-    { min: 2, max: 50, message: '主题长度在 2 到 50 个字符', trigger: 'blur' },
-  ],
-  content: [
-    { required: true, message: '请输入留言内容', trigger: 'blur' },
-    { min: 10, max: 500, message: '内容长度在 10 到 500 个字符', trigger: 'blur' },
-  ],
+// 本地头像预览路径
+const localAvatarPreview = ref('')
+// 头像文件
+const avatarFile = ref(null)
+
+// 切换编辑状态
+const toggleEdit = () => {
+  if (!editing.value && userInfo.value) {
+    // 进入编辑模式前，复制用户信息到编辑表单
+    editForm.value = {
+      id: userInfo.value.id,
+      nickname: userInfo.value.nickname || '',
+      email: userInfo.value.email || '',
+      phone: userInfo.value.phone || '',
+      avatar: userInfo.value.avatar || ''
+    }
+    // 重置头像预览
+    localAvatarPreview.value = ''
+    avatarFile.value = null
+  } else {
+    // 退出编辑模式时清理
+    localAvatarPreview.value = ''
+    avatarFile.value = null
+  }
+  editing.value = !editing.value
 }
 
-// 表单引用
-const formRef = ref(null)
+// 保存修改
+const saveChanges = async () => {
+  try {
+    // 处理头像上传逻辑
+    let newAvatar = editForm.value.avatar
+    
+    if (avatarFile.value) {
+      // 如果用户之前有头像，先删除旧头像
+      if (userInfo.value && userInfo.value.avatar) {
+        await handleDeleteOldAvatar(userInfo.value.avatar)
+      }
+      
+      // 上传新头像
+      const uploadResult = await uploadFile(avatarFile.value)
+      if (uploadResult.code === '200') {
+        newAvatar = uploadResult.data
+      } else {
+        ElMessage.error('头像上传失败')
+        return
+      }
+    }
+    
+    // 准备更新的用户数据
+    const updateData = {
+      id: editForm.value.id,
+      nickname: editForm.value.nickname,
+      email: editForm.value.email,
+      phone: editForm.value.phone,
+      avatar: newAvatar
+    }
+    
+    // 调用updateUserById接口保存用户信息
+    const result = await updateUserById(updateData)
+    
+    if (result.code === '200') {
+      ElMessage.success('保存成功')
+      
+      // 更新本地用户信息
+      if (userInfo.value) {
+        userInfo.value = {
+          ...userInfo.value,
+          nickname: editForm.value.nickname,
+          email: editForm.value.email,
+          phone: editForm.value.phone,
+          avatar: newAvatar
+        }
+      }
+      
+      // 退出编辑模式
+      editing.value = false
+      // 清理头像预览
+      localAvatarPreview.value = ''
+      avatarFile.value = null
+    } else {
+      ElMessage.error(result.msg || '保存失败')
+    }
+  } catch (error) {
+    ElMessage.error('保存失败，请重试')
+    console.error('保存失败:', error)
+  }
+}
 
-// 提交表单
-const submitForm = () => {
-  formRef.value.validate((valid) => {
-    if (valid) {
-      // 模拟提交数据
-      setTimeout(() => {
-        ElMessage({
-          message: '留言提交成功，感谢您的反馈！',
-          type: 'success',
-        })
-        // 重置表单
-        formRef.value.resetFields()
-      }, 1000)
+// 删除旧头像
+const handleDeleteOldAvatar = async (avatarUrl) => {
+  try {
+    // 确保有头像URL
+    if (!avatarUrl) return
+    
+    // 从URL中提取文件路径，根据返回的URL格式进行处理
+    // 例如：http://116.198.205.248:8081/files/1763115778092-_cgi-bin_mmwebwx-bin_webwxgetmsgimg__&MsgID=629644154777611924&skey=@crypt_674a52af_18925b5ab79350f82b79addbc7910890&mmweb_appid=wx_webfilehelper.jpg
+    let filePath = avatarUrl
+    
+    // 提取files/后面的部分作为文件路径
+    const filesIndex = avatarUrl.indexOf('/files/')
+    if (filesIndex !== -1) {
+      filePath = avatarUrl.substring(filesIndex + 1) // 保留/files/部分或根据接口要求调整
+    }
+    
+    console.log('准备删除旧头像:', filePath)
+    
+    // 调用deleteFile接口删除旧头像
+    const result = await deleteFile(filePath)
+    
+    // 根据接口返回结果处理
+    if (result.code === '200') {
+      console.log('旧头像删除成功')
+    } else {
+      console.warn('旧头像删除返回非成功状态:', result)
+    }
+  } catch (error) {
+    console.error('删除旧头像失败:', error)
+    // 删除旧头像失败不阻止新头像上传，继续执行下一步
+  }
+}
+
+// 处理头像上传
+const handleAvatarUpload = (event) => {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // 验证文件类型
+  const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif']
+  if (!validTypes.includes(file.type)) {
+    ElMessage.error('请上传JPG、PNG或GIF格式的图片')
+    event.target.value = ''
+    return
+  }
+  
+  // 验证文件大小（限制为2MB）
+  const maxSize = 2 * 1024 * 1024
+  if (file.size > maxSize) {
+    ElMessage.error('图片大小不能超过2MB')
+    event.target.value = ''
+    return
+  }
+  
+  // 保存文件引用
+  avatarFile.value = file
+  
+  // 创建本地预览
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    localAvatarPreview.value = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+// 移除头像
+const removeAvatar = () => {
+  // 清空头像文件
+  avatarFile.value = null
+  // 清空本地预览
+  localAvatarPreview.value = ''
+  // 清空表单中的头像
+  editForm.value.avatar = ''
+  
+  // 触发input的change事件以重置文件选择
+  const input = document.getElementById('avatar-upload')
+  if (input) {
+    input.value = ''
+  }
+  
+  ElMessage.success('头像已移除')
+}
+
+// 取消编辑
+const cancelEdit = () => {
+  // 清空表单
+  editForm.value = {
+    id: '',
+    nickname: '',
+    email: '',
+    phone: '',
+    avatar: ''
+  }
+  // 清理头像预览
+  localAvatarPreview.value = ''
+  avatarFile.value = null
+  // 退出编辑模式
+  editing.value = false
+}
+
+// 获取用户信息
+const fetchUserInfo = async () => {
+  try {
+    // 从localStorage获取用户信息
+    const userStr = localStorage.getItem('user')
+    if (!userStr) {
+      ElMessage({
+        message: '请先登录',
+        type: 'warning'
+      })
+      loading.value = false
+      return
+    }
+    
+    const userData = JSON.parse(userStr)
+    console.log('userData:', userData)
+    const userId = userData.user.id
+    
+    if (!userId) {
+      ElMessage({
+        message: '用户信息不完整',
+        type: 'warning'
+      })
+      loading.value = false
+      return
+    }
+
+    // 调用接口获取用户详细信息
+    const response = await getUserById(userId)
+    
+    if (response.code === '200' && response.data) {
+      userInfo.value = response.data
     } else {
       ElMessage({
-        message: '请完善表单信息',
-        type: 'warning',
+        message: response.msg || '获取用户信息失败',
+        type: 'error'
       })
-      return false
     }
-  })
+  } catch (error) {
+    console.error('获取用户信息出错:', error)
+    ElMessage({
+      message: '获取用户信息失败，请稍后重试',
+      type: 'error'
+    })
+  } finally {
+    loading.value = false
+  }
 }
 
-// 重置表单
-const resetForm = () => {
-  formRef.value.resetFields()
+
+
+// 组件挂载时获取用户信息
+onMounted(() => {
+  fetchUserInfo()
+})
+
+// 获取默认头像
+const getDefaultAvatar = () => {
+  // 直接返回相对于public目录的路径，确保正确加载
+  return '/src/assets/default/默认头像.svg'
 }
 </script>
 
 <template>
-  <div class="container py-4">
+  <div class="user-info-container">
     <div class="breadcrumb-nav">
       <router-link :to="{ name: 'home' }" class="breadcrumb-link">首页</router-link>
       <span class="breadcrumb-separator">/</span>
-      <router-link :to="{ name: 'message' }" class="breadcrumb-link">在线留言</router-link>
+      <span class="breadcrumb-current">个人信息</span>
     </div>
 
-    <!-- 页面标题 -->
-    <div class="page-title">
-      <h1>在线留言</h1>
-      <p class="subtitle">如有任何问题或建议，请随时联系我们</p>
-    </div>
-
-    <!-- 留言表单 -->
-    <div class="message-form-wrapper">
-      <el-form
-        ref="formRef"
-        :model="formData"
-        :rules="rules"
-        label-width="100px"
-        class="message-form"
-      >
-        <!-- 姓名 -->
-        <el-form-item label="姓名" prop="name">
-          <el-input
-            v-model="formData.name"
-            placeholder="请输入您的姓名"
-            maxlength="20"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <!-- 邮箱 -->
-        <el-form-item label="邮箱" prop="email">
-          <el-input
-            v-model="formData.email"
-            type="email"
-            placeholder="请输入您的邮箱"
-            maxlength="50"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <!-- 手机 -->
-        <el-form-item label="手机号码" prop="phone">
-          <el-input
-            v-model="formData.phone"
-            placeholder="请输入您的手机号码"
-            maxlength="11"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <!-- 主题 -->
-        <el-form-item label="留言主题" prop="subject">
-          <el-input
-            v-model="formData.subject"
-            placeholder="请输入留言主题"
-            maxlength="50"
-            show-word-limit
-          />
-        </el-form-item>
-
-        <!-- 内容 -->
-        <el-form-item label="留言内容" prop="content">
-          <el-input
-            v-model="formData.content"
-            type="textarea"
-            :rows="6"
-            placeholder="请输入您的留言内容，至少10个字符"
-            maxlength="500"
-            show-word-limit
-            resize="none"
-          />
-        </el-form-item>
-
-        <!-- 操作按钮 -->
-        <el-form-item class="form-actions">
-          <el-button type="primary" @click="submitForm" class="submit-btn">提交留言</el-button>
-          <el-button @click="resetForm" class="reset-btn">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
-
-    <!-- 联系信息 -->
-    <div class="contact-info">
-      <h3>其他联系方式</h3>
-      <div class="contact-items">
-        <div class="contact-item">
-          <div class="info-icon">
-            <img src="@/assets/phone.svg" alt="电话" />
+    <div class="user-info-wrapper">
+      <h2 class="page-title">个人信息</h2>
+      
+      <el-skeleton v-if="loading" :loading="loading" animated>
+        <template #template>
+          <div class="user-info-skeleton">
+            <div class="avatar-skeleton"></div>
+            <div class="info-row-skeleton" v-for="i in 6" :key="i"></div>
           </div>
-          <div class="info-content">
-            <p class="info-label">电话咨询</p>
-            <p class="info-value">010-88888888</p>
+        </template>
+      </el-skeleton>
+
+      <div v-else-if="userInfo" class="user-info-content">
+        <!-- 头像部分 -->
+        <div class="avatar-section">
+          <template v-if="editing">
+            <div class="avatar-upload-container">
+              <div class="avatar-preview">
+                <img 
+                  :src="localAvatarPreview || (editForm.avatar || getDefaultAvatar())" 
+                  :alt="userInfo.nickname || userInfo.username"
+                  class="avatar-preview-img"
+                />
+              </div>
+              <div class="avatar-upload-actions">
+                <input 
+                  type="file" 
+                  id="avatar-upload" 
+                  @change="handleAvatarUpload" 
+                  accept="image/*"
+                  style="display: none"
+                >
+                <label for="avatar-upload" class="upload-btn">上传头像</label>
+                <button 
+                  type="button" 
+                  class="remove-avatar-btn" 
+                  @click="removeAvatar"
+                  v-if="localAvatarPreview || editForm.avatar"
+                >移除头像</button>
+              </div>
+            </div>
+          </template>
+          <template v-else>
+            <img 
+              :src="userInfo.avatar || getDefaultAvatar()" 
+              :alt="userInfo.nickname || userInfo.username"
+              class="user-avatar"
+            />
+          </template>
+        </div>
+
+
+
+        <!-- 编辑模式下的表单 -->
+        <div v-if="editing" class="edit-form">
+          <div class="form-row">
+            <label class="form-label">用户名：</label>
+            <span class="form-readonly">{{ userInfo.username }}</span>
+          </div>
+          
+          <div class="form-row">
+            <label class="form-label">昵称：</label>
+            <input 
+              type="text" 
+              v-model="editForm.nickname" 
+              class="form-input" 
+              placeholder="请输入昵称"
+            />
+          </div>
+          
+          <div class="form-row">
+            <label class="form-label">邮箱：</label>
+            <input 
+              type="email" 
+              v-model="editForm.email" 
+              class="form-input" 
+              placeholder="请输入邮箱"
+            />
+          </div>
+          
+          <div class="form-row">
+            <label class="form-label">手机号：</label>
+            <input 
+              type="tel" 
+              v-model="editForm.phone" 
+              class="form-input" 
+              placeholder="请输入手机号"
+            />
+          </div>
+          
+          <!-- 操作按钮 -->
+          <div class="form-actions">
+            <button class="save-btn" @click="saveChanges">
+              保存
+            </button>
+            <button class="cancel-btn" @click="cancelEdit">
+              取消
+            </button>
           </div>
         </div>
-        <div class="contact-item">
-          <div class="info-icon">
-            <img src="@/assets/email.svg" alt="邮箱" />
+
+        <!-- 显示模式下的用户信息 -->
+        <div v-else class="user-info-details">
+          <div class="info-row">
+            <span class="info-label">用户名：</span>
+            <span class="info-value">{{ userInfo.username }}</span>
           </div>
-          <div class="info-content">
-            <p class="info-label">电子邮箱</p>
-            <p class="info-value">info@wanniantrade.com</p>
+          
+          <div class="info-row">
+            <span class="info-label">昵称：</span>
+            <span class="info-value">{{ userInfo.nickname || '未设置' }}</span>
           </div>
+          
+          <div class="info-row">
+            <span class="info-label">邮箱：</span>
+            <span class="info-value">{{ userInfo.email || '未设置' }}</span>
+          </div>
+          
+          <div class="info-row">
+            <span class="info-label">手机号：</span>
+            <span class="info-value">{{ userInfo.phone || '未设置' }}</span>
+          </div>
+
+                  <!-- 编辑按钮 -->
+        <button v-if="!editing" class="edit-btn" @click="toggleEdit">
+          编辑信息
+        </button>
         </div>
-        <div class="contact-item">
-          <div class="info-icon">
-            <img src="@/assets/message.svg" alt="即时通讯" />
-          </div>
-          <div class="info-content">
-            <p class="info-label">即时通讯</p>
-            <p class="info-value">在线客服</p>
-          </div>
-        </div>
+      </div>
+
+      <div v-else class="no-data">
+        <p>暂无用户信息</p>
       </div>
     </div>
   </div>
@@ -190,10 +417,11 @@ const resetForm = () => {
 
 <style scoped>
 /* 基础样式 */
-.message-container {
+.user-info-container {
   max-width: 1200px;
   margin: 0 auto;
   padding: 20px;
+  min-height: 100vh;
 }
 
 /* 面包屑导航 */
@@ -227,153 +455,381 @@ const resetForm = () => {
 
 /* 页面标题 */
 .page-title {
-  text-align: center;
-  margin-bottom: 40px;
-}
-
-.page-title h1 {
-  font-size: 28px;
+  font-size: 24px;
   color: #333;
-  margin-bottom: 10px;
+  margin-bottom: 30px;
   font-weight: 600;
+  text-align: center;
 }
 
-.page-title .subtitle {
-  font-size: 16px;
-  color: #666;
-}
-
-/* 留言表单 */
-.message-form-wrapper {
+/* 用户信息容器 */
+.user-info-wrapper {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  padding: 30px;
-  margin-bottom: 40px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  padding: 40px;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-.message-form {
-  max-width: 100%;
-}
-
-/* 表单操作按钮 */
-.form-actions {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  margin-top: 30px;
-}
-
-.submit-btn {
-  padding: 12px 40px;
-  font-size: 16px;
-  background-color: #e34949;
-  border-color: #e34949;
-  transition: all 0.3s ease;
-}
-
-.submit-btn:hover {
-  background-color: #c63434;
-  border-color: #c63434;
-}
-
-.reset-btn {
-  padding: 12px 40px;
-  font-size: 16px;
-  transition: all 0.3s ease;
-}
-
-/* 联系信息 */
-.contact-info {
-  background: #f8f9fa;
-  border-radius: 8px;
-  padding: 30px;
-  text-align: center;
-}
-
-.contact-info h3 {
-  font-size: 20px;
-  color: #333;
-  margin-bottom: 25px;
-  font-weight: 600;
-}
-
-.contact-items {
-  display: flex;
-  justify-content: center;
-  gap: 30px;
-  flex-wrap: wrap;
-}
-
-.contact-item {
+/* 骨架屏样式 */
+.user-info-skeleton {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 15px;
+}
+
+.avatar-skeleton {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: #f2f2f2;
+  margin-bottom: 30px;
+}
+
+.info-row-skeleton {
+  width: 100%;
+  height: 32px;
+  background: #f2f2f2;
+  border-radius: 4px;
+  margin-bottom: 16px;
+}
+
+/* 用户信息内容 */
+.user-info-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 头像部分 */
+.avatar-section {
+  margin-bottom: 40px;
+}
+
+.user-avatar {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #e34949;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+/* 头像上传相关样式 */
+.avatar-upload-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   padding: 20px;
-  background: #fff;
+  background: #f8f9fa;
   border-radius: 8px;
-  min-width: 200px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
   transition: all 0.3s ease;
 }
 
-.contact-item:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+.avatar-preview {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 3px solid #e34949;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  margin-bottom: 15px;
+  /* 圆形裁剪效果 */
+  position: relative;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
 }
 
-.info-icon {
-  width: 60px;
-  height: 60px;
+.avatar-preview:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.avatar-preview::after {
+  content: '';
+  display: block;
+  padding-bottom: 100%;
+}
+
+.avatar-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  top: 0;
+  left: 0;
+  transition: filter 0.3s ease;
+}
+
+.avatar-preview:hover .avatar-preview-img {
+  filter: brightness(1.05);
+}
+
+.avatar-upload-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.upload-btn,
+.remove-avatar-btn {
+  padding: 8px 20px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.upload-btn {
+  background-color: #409eff;
+  color: white;
+}
+
+.upload-btn:hover {
+  background-color: #66b1ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(64, 158, 255, 0.3);
+}
+
+.upload-btn:active {
+  transform: translateY(0);
+}
+
+.remove-avatar-btn {
+  background-color: #f56c6c;
+  color: white;
+}
+
+.remove-avatar-btn:hover {
+  background-color: #f78989;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(245, 108, 108, 0.3);
+}
+
+.remove-avatar-btn:active {
+  transform: translateY(0);
+}
+
+/* 编辑表单样式优化 */
+.edit-form {
+  background: white;
+  border-radius: 8px;
+  padding: 25px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  transition: box-shadow 0.3s ease;
+}
+
+.edit-form:hover {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+}
+
+.edit-form h3 {
+  color: #303133;
+  font-size: 18px;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid #f0f0f0;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 6px;
+  color: #606266;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: all 0.3s ease;
+  box-sizing: border-box;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #409eff;
+  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
+}
+
+.form-group input:hover {
+  border-color: #c0c4cc;
+}
+
+.form-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 25px;
+  padding-top: 20px;
+  border-top: 1px solid #f0f0f0;
+}
+
+.save-btn,
+.cancel-btn {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.save-btn {
+  background-color: #67c23a;
+  color: white;
+}
+
+.save-btn:hover {
+  background-color: #85ce61;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(103, 194, 58, 0.3);
+}
+
+.save-btn:active {
+  transform: translateY(0);
+}
+
+.cancel-btn {
+  background-color: #f0f2f5;
+  color: #606266;
+}
+
+.cancel-btn:hover {
+  background-color: #e6e8eb;
+  color: #409eff;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .avatar-upload-container {
+    padding: 15px;
+  }
+  
+  .avatar-preview {
+    width: 100px;
+    height: 100px;
+    margin-bottom: 12px;
+  }
+  
+  .avatar-upload-actions {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .upload-btn,
+  .remove-avatar-btn {
+    width: 140px;
+    text-align: center;
+  }
+  
+  .edit-form {
+    padding: 20px;
+  }
+  
+  .form-actions {
+    flex-direction: column;
+  }
+  
+  .save-btn,
+  .cancel-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .avatar-preview {
+    width: 80px;
+    height: 80px;
+  }
+  
+  .edit-form {
+    padding: 15px;
+  }
+  
+  .edit-form h3 {
+    font-size: 16px;
+  }
+  
+  .form-group input {
+    padding: 8px 10px;
+  }
+}
+
+/* 用户信息详情 */
+.user-info-details {
+  width: 100%;
+}
+
+.info-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  background: #f0f0f0;
-  border-radius: 50%;
+  padding: 16px 0;
+  border-bottom: 1px solid #f0f0f0;
 }
 
-.info-icon img {
-  width: 30px;
-  height: 30px;
+.info-row:last-child {
+  border-bottom: none;
 }
 
-.info-content .info-label {
-  font-size: 14px;
+.info-label {
+  flex: 0 0 120px;
+  font-size: 16px;
   color: #666;
-  margin-bottom: 5px;
+  font-weight: 500;
 }
 
-.info-content .info-value {
+.info-value {
+  flex: 1;
   font-size: 16px;
   color: #333;
-  font-weight: 500;
+  word-break: break-all;
+}
+
+/* 无数据状态 */
+.no-data {
+  text-align: center;
+  padding: 60px 0;
+  color: #999;
+  font-size: 16px;
 }
 
 /* 响应式设计 - 平板 (768px - 991px) */
 @media (max-width: 991px) {
-  .message-container {
+  .user-info-container {
     padding: 15px;
   }
 
-  .page-title h1 {
-    font-size: 24px;
+  .user-info-wrapper {
+    padding: 30px;
   }
 
-  .page-title .subtitle {
+  .page-title {
+    font-size: 22px;
+  }
+
+  .info-label {
+    flex: 0 0 100px;
     font-size: 14px;
   }
 
-  .message-form-wrapper {
-    padding: 25px;
-  }
-
-  .contact-items {
-    gap: 20px;
-  }
-
-  .contact-item {
-    min-width: 180px;
+  .info-value {
+    font-size: 14px;
   }
 }
 
@@ -387,113 +843,203 @@ const resetForm = () => {
     margin: 0 6px;
   }
 
+  .user-info-wrapper {
+    padding: 20px;
+    border-radius: 8px;
+  }
+
   .page-title {
+    font-size: 20px;
+    margin-bottom: 20px;
+  }
+
+  .user-avatar {
+    width: 100px;
+    height: 100px;
+  }
+
+  .avatar-section {
     margin-bottom: 30px;
   }
 
-  .page-title h1 {
-    font-size: 22px;
+  .info-row {
+    padding: 12px 0;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .message-form-wrapper {
-    padding: 20px;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  .info-label {
+    flex: none;
+    margin-bottom: 4px;
+    font-size: 13px;
   }
 
-  .message-form {
-    label-width: 80px;
+  .info-value {
+    font-size: 13px;
   }
+}
 
-  .el-form-item__label {
+/* 编辑按钮样式 */
+.edit-btn {
+  background-color: #409eff;
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  margin: 20px auto;
+  transition: background-color 0.3s ease;
+}
+
+.edit-btn:hover {
+  background-color: #66b1ff;
+}
+
+/* 编辑表单样式 */
+.edit-form {
+  width: 100%;
+}
+
+.form-row {
+  display: flex;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.form-row:last-child {
+  border-bottom: none;
+}
+
+.form-label {
+  flex: 0 0 120px;
+  font-size: 16px;
+  color: #666;
+  font-weight: 500;
+}
+
+.form-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 14px;
+  transition: border-color 0.3s ease;
+  min-width: 0;
+}
+
+.form-input:focus {
+  outline: none;
+  border-color: #409eff;
+}
+
+.form-readonly {
+  flex: 1;
+  font-size: 14px;
+  color: #909399;
+}
+
+/* 操作按钮样式 */
+.form-actions {
+  display: flex;
+  gap: 15px;
+  margin-top: 30px;
+  justify-content: center;
+}
+
+.save-btn,
+.cancel-btn {
+  padding: 8px 24px;
+  border: none;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.save-btn {
+  background-color: #67c23a;
+  color: white;
+}
+
+.save-btn:hover {
+  background-color: #85ce61;
+}
+
+.cancel-btn {
+  background-color: #fff;
+  color: #606266;
+  border: 1px solid #dcdfe6;
+}
+
+.cancel-btn:hover {
+  background-color: #f5f7fa;
+  border-color: #c0c4cc;
+}
+
+/* 响应式设计 - 平板 (768px - 991px) */
+@media (max-width: 991px) {
+  .form-label {
+    flex: 0 0 100px;
     font-size: 14px;
+  }
+
+  .form-input {
+    font-size: 14px;
+  }
+}
+
+/* 响应式设计 - 手机 (<= 767px) */
+@media (max-width: 767px) {
+  .form-row {
+    padding: 12px 0;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .form-label {
+    flex: none;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+
+  .form-input {
+    width: 100%;
+    font-size: 13px;
+  }
+
+  .form-readonly {
+    font-size: 13px;
   }
 
   .form-actions {
     flex-direction: column;
-    gap: 15px;
   }
 
-  .submit-btn,
-  .reset-btn {
+  .save-btn,
+  .cancel-btn {
     width: 100%;
-    padding: 12px;
-  }
-
-  .contact-info {
-    padding: 20px;
-  }
-
-  .contact-info h3 {
-    font-size: 18px;
-    margin-bottom: 20px;
-  }
-
-  .contact-items {
-    flex-direction: column;
-    gap: 15px;
-  }
-
-  .contact-item {
-    min-width: auto;
-    flex-direction: row;
-    text-align: left;
-    padding: 15px;
-  }
-
-  .info-icon {
-    width: 50px;
-    height: 50px;
-  }
-
-  .info-icon img {
-    width: 25px;
-    height: 25px;
-  }
-
-  .info-content .info-label {
-    font-size: 13px;
-  }
-
-  .info-content .info-value {
-    font-size: 14px;
-  }
-
-  /* 确保输入框在小屏幕上显示完整 */
-  .el-input__wrapper {
-    width: 100%;
-  }
-
-  /* 调整错误提示位置 */
-  .el-form-item__error {
-    font-size: 12px;
-    padding-top: 4px;
   }
 }
 
 /* 响应式设计 - 小手机 (<= 480px) */
 @media (max-width: 480px) {
-  .message-container {
+  .user-info-container {
     padding: 10px;
   }
 
-  .message-form-wrapper {
+  .user-info-wrapper {
     padding: 15px;
   }
 
-  .message-form {
-    label-width: 70px;
+  .user-avatar {
+    width: 80px;
+    height: 80px;
   }
 
-  .el-form-item__label {
-    font-size: 13px;
-  }
-
-  .page-title h1 {
-    font-size: 20px;
-  }
-
-  .contact-item {
-    padding: 12px;
+  .page-title {
+    font-size: 18px;
   }
 }
 </style>

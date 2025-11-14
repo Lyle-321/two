@@ -1,4 +1,46 @@
-<script setup></script>
+<script setup>
+import { reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+
+// 表单数据 - 只保留内容字段
+const formData = reactive({
+  content: '',
+})
+
+// 表单验证规则 - 只保留内容验证
+const rules = {
+  content: [
+    { required: true, message: '请输入留言内容', trigger: 'blur' },
+    { min: 10, max: 500, message: '内容长度在 10 到 500 个字符', trigger: 'blur' },
+  ],
+}
+
+// 表单引用
+const formRef = ref(null)
+
+// 提交表单
+const submitForm = () => {
+  formRef.value.validate((valid) => {
+    if (valid) {
+      // 模拟提交数据
+      setTimeout(() => {
+        ElMessage({
+          message: '留言提交成功，感谢您的反馈！',
+          type: 'success',
+        })
+        // 重置表单
+        formRef.value.resetFields()
+      }, 1000)
+    } else {
+      ElMessage({
+        message: '请完善表单信息',
+        type: 'warning',
+      })
+      return false
+    }
+  })
+}
+</script>
 
 <template>
   <div class="contact-us-container">
@@ -22,6 +64,37 @@
           <h2 class="section-title">万年贸易有限公司</h2>
           <div class="decorative-line"></div>
         </div>
+
+        <!-- 留言表单 -->
+        <div class="contact-form-section">
+          <div class="form-title">在线留言</div>
+          <el-form
+            ref="formRef"
+            :model="formData"
+            :rules="rules"
+            label-width="100px"
+            class="contact-form"
+          >
+            <!-- 内容 -->
+            <el-form-item label="留言内容" prop="content">
+              <el-input
+                v-model="formData.content"
+                type="textarea"
+                :rows="10"
+                placeholder="请输入您的留言内容，至少10个字符"
+                maxlength="500"
+                show-word-limit
+                resize="none"
+              />
+            </el-form-item>
+
+            <!-- 操作按钮 -->
+            <el-form-item>
+              <el-button type="primary" @click="submitForm" class="submit-button">提交留言</el-button>
+            </el-form-item>
+          </el-form>
+        </div>
+
 
         <!-- 地址信息 -->
         <div class="contact-info-grid">

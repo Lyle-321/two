@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { login, register } from '@/api/User'
+import { login, register, sendCodeToEmail, verifyCode } from '@/api/User'
 import { useUserStore } from '@/stores/modules/user.js'
 
 const router = useRouter()
@@ -25,6 +25,8 @@ const registerForm = reactive({
   username: '',
   password: '',
   confirmPassword: '',
+  email: '',
+  code: ''
 })
 
 // 错误信息
@@ -34,7 +36,14 @@ const errors = reactive({
   registerUsername: '',
   registerPassword: '',
   registerConfirmPassword: '',
+  registerEmail: '',
+  registerCode: ''
 })
+
+// 验证码相关状态
+const isSendingCode = ref(false)
+const countdown = ref(0)
+let timer = null
 
 // 切换登录/注册标签
 const switchTab = (tab) => {
@@ -93,6 +102,17 @@ const validateLoginForm = () => {
   return isValid
 }
 
+// 验证邮箱
+const validateEmail = (email) => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+}
+
+// 验证验证码（6位，不区分数字和字母）
+const validateCode = (code) => {
+  return code.length === 6 && /^[a-zA-Z0-9]+$/.test(code);
+}
+
 // 验证注册表单
 const validateRegisterForm = () => {
   let isValid = true
@@ -101,6 +121,8 @@ const validateRegisterForm = () => {
   errors.registerUsername = ''
   errors.registerPassword = ''
   errors.registerConfirmPassword = ''
+  errors.registerEmail = ''
+  errors.registerCode = ''
 
   // 验证用户名
   if (!registerForm.username) {
@@ -126,6 +148,24 @@ const validateRegisterForm = () => {
     isValid = false
   } else if (registerForm.confirmPassword !== registerForm.password) {
     errors.registerConfirmPassword = '两次输入的密码不一致'
+    isValid = false
+  }
+
+  // 验证邮箱
+  if (!registerForm.email) {
+    errors.registerEmail = '请输入邮箱'
+    isValid = false
+  } else if (!validateEmail(registerForm.email)) {
+    errors.registerEmail = '请输入有效的邮箱地址'
+    isValid = false
+  }
+
+  // 验证验证码
+  if (!registerForm.code) {
+    errors.registerCode = '请输入验证码'
+    isValid = false
+  } else if (!validateCode(registerForm.code)) {
+    errors.registerCode = '验证码必须为6位字母或数字'
     isValid = false
   }
 
@@ -161,6 +201,8 @@ const handleLogin = async () => {
       userStore.removeUser()
       // 使用Pinia存储用户信息
       userStore.setUser(response.data)
+      // 存储token
+      userStore.setToken(response.data)
       console.log('用户信息已保存到Pinia:', response.data)
       
     }
@@ -175,37 +217,111 @@ const handleLogin = async () => {
   }
 }
 
-// 处理注册
-const handleRegister = async () => {
+// 发送验证码
+const handleSendCode = async () => {
+  // 验证邮箱
+  if (!registerForm.email) {
+    errors.registerEmail = '请输入邮箱'
+    return
+  } else if (!validateEmail(registerForm.email)) {
+    errors.registerEmail = '请输入有效的邮箱地址'
+    return
+  }
+  
+  // 清除邮箱错误
+  errors.registerEmail = ''
+  
+  isSendingCode.value = true
+  
+  try {
+    const response = await sendCodeToEmail({ email: registerForm.email })
+    console.log('发送验证码响应:', response)
+    
+    if (response && response.code === '200') {
+      // 开始倒计时
+      countdown.value = 180 // 3分钟 = 180秒
+      startCountdown()
+      alert('验证码已发送，请注意查收')
+    } else {
+      alert('发送验证码失败，请稍后重试')
+    }
+  } catch (error) {
+    console.error('发送验证码失败:', error)
+    alert('发送验证码失败，请稍后重试')
+  } finally {
+    isSendingCode.value = false
+  }
+}
+
+// 开始倒计时
+const startCountdown = () => {
+  if (timer) {
+    clearInterval(timer)
+  }
+  
+  timer = setInterval(() => {
+    if (countdown.value > 0) {
+      countdown.value--
+    } else {
+      clearInterval(timer)
+      timer = null
+    }
+  }, 1000)
+}
+
+// 验证验证码
+const handleVerifyCode = async () => {
   // 验证表单
   if (!validateRegisterForm()) {
     return
   }
-
+  
   isSubmitting.value = true
-
+  
   try {
-    // 调用注册接口
-    const registerParams = {
-      username: registerForm.username,
-      password: registerForm.password
+    // 调用验证码验证接口
+    const verifyParams = {
+      email: registerForm.email,
+      code: registerForm.code
     }
-    console.log('注册请求参数:', registerParams)
+    console.log('验证验证码请求参数:', verifyParams)
     
-    const response = await register(registerParams)
-    console.log('注册响应:', response)
-
-    // 注册成功
-    console.log('注册成功')
-
-    // 提示注册成功
-    alert('注册成功，请登录')
-
-    // 切换到登录页
-    switchTab('login')
-
-    // 填充用户名
-    loginForm.username = registerForm.username
+    const verifyResponse = await verifyCode(verifyParams)
+    console.log('验证验证码响应:', verifyResponse)
+    
+    // 验证成功
+    if (verifyResponse && verifyResponse.code === '200') {
+      // 调用注册接口
+      const registerParams = {
+        username: registerForm.username,
+        password: registerForm.password,
+        email: registerForm.email
+      }
+      console.log('注册请求参数:', registerParams)
+      
+      const registerResponse = await register(registerParams)
+      console.log('注册响应:', registerResponse)
+      
+      if (registerResponse && registerResponse.code === '200') {
+        // 注册成功
+        console.log('注册成功')
+        
+        // 提示注册成功
+        alert('注册成功，请登录')
+        
+        // 切换到登录页
+        switchTab('login')
+        
+        // 填充用户名
+        loginForm.username = registerForm.username
+      } else {
+        alert('注册失败，请稍后重试')
+      }
+    } else {
+      // 验证失败，显示错误信息
+      errors.registerCode = verifyResponse?.msg || '验证码错误或已过期'
+      alert('验证码验证失败，请重新输入')
+    }
   } catch (error) {
     console.error('注册失败:', error)
     alert('注册失败，请稍后重试')
@@ -217,7 +333,11 @@ const handleRegister = async () => {
 // 组件卸载时清理
 import { onUnmounted } from 'vue'
 onUnmounted(() => {
-  // 清理资源
+  // 清理定时器
+  if (timer) {
+    clearInterval(timer)
+    timer = null
+  }
 })
 </script>
 
@@ -309,7 +429,7 @@ onUnmounted(() => {
       </form>
 
       <!-- 注册表单 -->
-      <form v-if="activeTab === 'register'" @submit.prevent="handleRegister" class="register-form">
+      <form v-if="activeTab === 'register'" @submit.prevent="handleVerifyCode" class="register-form">
         <!-- 用户名 -->
         <div class="form-group">
           <div class="input-wrapper">
@@ -355,10 +475,8 @@ onUnmounted(() => {
             {{ errors.registerPassword }}
           </div>
         </div>
-        
 
-
-        <!-- 确认密码 -->
+                <!-- 确认密码 -->
         <div class="form-group">
           <div class="input-wrapper">
             <span class="input-icon"
@@ -376,10 +494,59 @@ onUnmounted(() => {
             {{ errors.registerConfirmPassword }}
           </div>
         </div>
+        
+        <!-- 邮箱 -->
+        <div class="form-group">
+          <div class="input-wrapper">
+            <span class="input-icon"
+              ><img class="icon" src="@/assets/email.svg" alt=""
+            /></span>
+            <input
+              type="email"
+              v-model="registerForm.email"
+              placeholder="请输入邮箱"
+              class="form-input"
+              :class="{ error: errors.registerEmail }"
+            />
+          </div>
+          <div v-if="errors.registerEmail" class="error-message">
+            {{ errors.registerEmail }}
+          </div>
+        </div>
+        
+        <!-- 验证码 -->
+        <div class="form-group">
+          <div class="input-wrapper verification">
+            <span class="input-icon"
+              ><img class="icon" src="@/assets/ms.svg" alt=""
+            /></span>
+            <input
+              type="text"
+              v-model="registerForm.code"
+              placeholder="请输入6位验证码（字母或数字）"
+              maxlength="6"
+              class="form-input"
+              :class="{ error: errors.registerCode }"
+            />
+            <button 
+              type="button" 
+              class="send-code-btn"
+              :disabled="countdown > 0 || isSendingCode"
+              @click="handleSendCode"
+            >
+              {{ countdown > 0 ? `${countdown}秒后重试` : '发送验证码' }}
+            </button>
+          </div>
+          <div v-if="errors.registerCode" class="error-message">
+            {{ errors.registerCode }}
+          </div>
+        </div>
+        
+
 
         <!-- 注册按钮 -->
         <button type="submit" class="submit-btn" :disabled="isSubmitting">
-          {{ isSubmitting ? '注册中...' : '注册' }}
+          {{ isSubmitting ? '注册中...' : '确定注册' }}
         </button>
       </form>
     </div>

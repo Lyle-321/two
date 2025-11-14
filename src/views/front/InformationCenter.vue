@@ -1,9 +1,27 @@
 <script setup>
 import { ref, onMounted } from 'vue'
+import { getAllAdvertisements } from '@/api/Advertisement'
+import { getArticleCategoryList, getArticleList } from '@/api/Article'
 import router from '@/router'
+
+// 获取信息中心广告
+const advertisements = ref()
+
+// 获取广告列表
+const getAdvertisements = async () => {
+    try {
+        const res = await getAllAdvertisements()
+        advertisements.value = res.data.filter(item => item.position === '资讯页')
+    } catch (error) {
+        console.error('获取广告列表失败:', error)
+    }
+}
 
 // 格式化浏览量显示
 const formatViewCount = (count) => {
+  if (count === null || count === undefined) {
+    return '0'
+  }
   if (count >= 10000) {
     return (count / 10000).toFixed(1) + '万'
   }
@@ -11,110 +29,142 @@ const formatViewCount = (count) => {
 }
 
 // 主分类和子分类状态
-const activeCategory = ref('食品行业知识')
+const activeCategory = ref('')
+const activeCategoryId = ref('')
 const activeSubCategory = ref('全部')
+const activeBrandId = ref('')
 
-// 模拟内容数据
-const infoList = ref([
-  {
-    id: 1,
-    title: '传统节日食品文化传承与创新发展研究',
-    date: '2023-10-15',
-    num: '001',
-    viewCount: 2568,
-  },
-  { id: 2, title: '健康饮食理念在现代生活中的应用探讨', date: '2023-10-10', viewCount: 1892 },
-  { id: 3, title: '中国传统糕点制作工艺的历史演变', date: '2023-09-28', viewCount: 1456 },
-  { id: 4, title: '食品安全与质量控制体系建设', date: '2023-09-20', viewCount: 2134 },
-  { id: 5, title: '地方特色小吃的文化内涵与市场发展', date: '2023-09-15', viewCount: 1789 },
-  { id: 6, title: '现代食品科技对传统饮食的影响', date: '2023-09-10', viewCount: 1923 },
-  { id: 7, title: '饮食文化与地域特色的关联分析', date: '2023-09-05', viewCount: 1345 },
-  { id: 8, title: '传统与现代结合的创新美食开发', date: '2023-09-01', viewCount: 1657 },
+// 分类数据
+const categories = ref([])
+// 子分类数据 - 包含品牌ID
+const subCategories = ref([
+  { name: '全部', brandId: '' },
+  { name: '王殿', brandId: '1' },
+  { name: '百姓棕', brandId: '2' },
+  { name: '铭记家点心', brandId: '3' }
 ])
 
-// 分类数据映射 - 用于模拟不同分类下的数据
-const categoryDataMap = {
-  食品行业知识: [
-    {
-      id: 1,
-      title: '传统节日食品文化传承与创新发展研究',
-      date: '2023-10-15',
-      num: '001',
-      viewCount: 2568,
-    },
-    { id: 2, title: '健康饮食理念在现代生活中的应用探讨', date: '2023-10-10', viewCount: 1892 },
-    { id: 3, title: '食品安全与质量控制体系建设', date: '2023-09-20', viewCount: 2134 },
-    { id: 4, title: '现代食品科技对传统饮食的影响', date: '2023-09-10', viewCount: 1923 },
-    { id: 5, title: '食品添加剂的安全使用与管理规范', date: '2023-08-25', viewCount: 1654 },
-    { id: 6, title: '农产品质量追溯体系建设方案', date: '2023-08-20', viewCount: 1432 },
-    { id: 7, title: '餐饮行业标准化服务流程设计', date: '2023-08-15', viewCount: 1289 },
-    { id: 8, title: '食品企业质量管理体系认证指南', date: '2023-08-10', viewCount: 1567 },
-    { id: 9, title: '食品企业质量管理体系认证指南', date: '2023-08-10', viewCount: 1567 },
-  ],
-  品牌故事: [
-    { id: 11, title: '百年老字号的传承与创新之路', date: '2023-10-12', viewCount: 3210 },
-    { id: 12, title: '王殿品牌创始人的创业历程', date: '2023-10-08', viewCount: 2890 },
-    { id: 13, title: '百姓棕的品牌文化与核心价值观', date: '2023-10-05', viewCount: 2567 },
-    { id: 14, title: '铭记家点心的品牌故事与发展历程', date: '2023-10-01', viewCount: 2345 },
-    { id: 15, title: '从传统工艺到现代化生产的转变', date: '2023-09-25', viewCount: 2109 },
-    { id: 16, title: '品牌危机管理与声誉维护策略', date: '2023-09-20', viewCount: 1987 },
-    { id: 17, title: '企业文化建设与员工凝聚力提升', date: '2023-09-15', viewCount: 1765 },
-    { id: 18, title: '品牌营销策略创新与实践案例', date: '2023-09-10', viewCount: 1654 },
-  ],
-  节令美食推荐: [
-    { id: 21, title: '中秋月饼品鉴与制作技巧分享', date: '2023-09-20', viewCount: 4567 },
-    { id: 22, title: '春节传统美食文化与创新做法', date: '2023-09-15', viewCount: 3987 },
-    { id: 23, title: '端午节粽子种类与健康搭配指南', date: '2023-09-10', viewCount: 3456 },
-    { id: 24, title: '清明节传统小吃与文化渊源', date: '2023-09-05', viewCount: 2890 },
-    { id: 25, title: '冬至节气饮食养生与传统习俗', date: '2023-09-01', viewCount: 2678 },
-    { id: 26, title: '元宵节汤圆制作与创意馅料推荐', date: '2023-08-25', viewCount: 2456 },
-    { id: 27, title: '腊八节腊八粥的营养搭配与熬制技巧', date: '2023-08-20', viewCount: 2234 },
-    { id: 28, title: '小年祭灶传统美食与文化意义', date: '2023-08-15', viewCount: 2012 },
-  ],
-}
+// 分页相关
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+const loading = ref(false)
 
+// 真实内容数据
+const infoList = ref([])
+
+// 切换主分类
 const switchCategory = (category) => {
   // 只有当点击的不是当前激活的分类时才执行切换
-  if (activeCategory.value !== category) {
-    activeCategory.value = category
-    // 获取该分类下的数据
-    fetchData()
+  if (activeCategory.value !== category.name) {
+    activeCategory.value = category.name
+    activeCategoryId.value = category.id
+    currentPage.value = 1 // 切换分类时重置到第一页
+    fetchData() // 调用API获取数据
   }
 }
 
+// 切换子分类
 const switchSubCategory = (subCategory) => {
   // 只有当点击的不是当前激活的子分类时才执行切换
-  if (activeSubCategory.value !== subCategory) {
-    activeSubCategory.value = subCategory
-    // 获取该子分类下的数据
-    fetchData()
+  if (activeSubCategory.value !== subCategory.name) {
+    activeSubCategory.value = subCategory.name
+    activeBrandId.value = subCategory.brandId
+    currentPage.value = 1 // 切换子分类时重置到第一页
+    fetchData() // 调用API获取数据
   }
 }
 
-// 移除分页相关函数
+// 分页变化处理
+const handlePageChange = (pageNum) => {
+  currentPage.value = pageNum
+  fetchData()
+}
 
-// 获取数据的方法
+// 获取数据的方法 - 只渲染已发布(publishStatus=1)的文章
 const fetchData = async () => {
-  // 模拟API调用
-  console.log(`获取数据: 分类=${activeCategory.value}, 子分类=${activeSubCategory.value}`)
-
-  // 模拟根据分类获取数据
-  const categoryData = categoryDataMap[activeCategory.value] || []
-
-  // 模拟子分类筛选
-  let filteredData = [...categoryData]
-  if (activeSubCategory.value !== '全部') {
-    // 这里简单模拟子分类筛选，实际项目中应该根据实际业务逻辑筛选
-    // 例如可以根据标题是否包含子分类名称来筛选
-    filteredData = categoryData.filter((item) => item.title.includes(activeSubCategory.value))
+  try {
+    loading.value = true
+    
+    // 构建请求参数
+    const params = {
+      pageNum: currentPage.value,
+      pageSize: pageSize.value
+    }
+    
+    // 如果有品牌ID，添加到参数中（对应子分类）
+    if (activeBrandId.value) {
+      params.brandId = activeBrandId.value
+    }
+    
+    // 如果有分类ID，添加到参数中（对应主分类）
+    if (activeCategoryId.value) {
+      params.categoryId = activeCategoryId.value
+    }
+    
+    console.log('请求参数:', params)
+    
+    // 调用真实API获取数据
+    const response = await getArticleList(params)
+    
+    if (response && response.code === '200' && response.data) {
+      // 过滤只保留已发布(publishStatus=1)的文章
+      const publishedArticles = response.data.records.filter(item => item.publishStatus === 1)
+      
+      // 格式化数据，只保留需要的字段
+      infoList.value = publishedArticles.map(item => ({
+        id: item.id,
+        title: item.title,
+        createdAt: item.createdAt || '',
+        viewCount: item.viewCount
+      }))
+      
+      // 更新分页信息
+      total.value = response.data.total
+    }
+  } catch (error) {
+    console.error('获取文章列表失败:', error)
+    infoList.value = []
+    total.value = 0
+  } finally {
+    loading.value = false
   }
+}
 
-  // 直接显示所有数据，不再进行分页
-  infoList.value = filteredData
+// 获取分类数据
+const loadCategories = async () => {
+  try {
+    const response = await getArticleCategoryList()
+    if (response && response.code === '200' && response.data) {
+      categories.value = response.data
+      // 如果有分类数据，设置第一个为默认激活分类
+      if (categories.value.length > 0) {
+        activeCategory.value = categories.value[0].name
+        activeCategoryId.value = categories.value[0].id
+      }
+    }
+  } catch (error) {
+    console.error('获取分类数据失败:', error)
+    // 如果API调用失败，使用默认分类数据
+    categories.value = [
+      { id: 1, name: '食品行业知识' },
+      { id: 2, name: '品牌故事' },
+      { id: 3, name: '节令美食推荐' }
+    ]
+    if (categories.value.length > 0) {
+      activeCategory.value = categories.value[0].name
+      activeCategoryId.value = categories.value[0].id
+    }
+  }
 }
 
 // 组件挂载时获取数据
-onMounted(() => {
+onMounted(async () => {
+  await Promise.all([
+    loadCategories(),
+    getAdvertisements()
+  ])
+  // 分类加载完成后获取数据
   fetchData()
 })
 </script>
@@ -132,47 +182,48 @@ onMounted(() => {
   </div>
 
   <div class="container-fluid banner-container">
-    <img src="@/assets/bg.png" alt="资讯图片" class="info-banner-img" />
+    <img v-if="advertisements && advertisements.length > 0" :src="advertisements[0].imageUrl" alt="资讯图片" class="info-banner-img" />
+      <div v-else class="info-banner-placeholder" style="width: 100%; height: 280px; background-color: #f5f5f5; display: flex; align-items: center; justify-content: center;">资讯横幅占位图</div>
   </div>
   <!-- 内容 -->
   <div class="content">
     <!-- 主分类切换 -->
     <div class="main-categories">
       <div
-        v-for="category in ['食品行业知识', '品牌故事', '节令美食推荐']"
-        :key="category"
-        :class="['category-tab', { active: activeCategory === category }]"
+        v-for="category in categories"
+        :key="category.id"
+        :class="['category-tab', { active: activeCategory === category.name }]"
         @click="switchCategory(category)"
       >
-        {{ category }}
+        {{ category.name }}
       </div>
     </div>
 
     <!-- 子分类 -->
     <div class="sub-categories">
       <div
-        v-for="subCategory in ['全部', '王殿', '百姓棕', '铭记家点心']"
-        :key="subCategory"
-        :class="['sub-category', { active: activeSubCategory === subCategory }]"
+        v-for="subCategory in subCategories"
+        :key="subCategory.brandId"
+        :class="['sub-category', { active: activeSubCategory === subCategory.name }]"
         @click="switchSubCategory(subCategory)"
       >
-        {{ subCategory }}
+        {{ subCategory.name }}
       </div>
     </div>
 
     <!-- 内容展示区 -->
     <div class="info-list-container">
       <div class="info-list">
-        <!-- 动态渲染内容行 -->
+        <!-- 动态渲染内容行 - 只显示已发布的文章 -->
         <div
           v-for="item in infoList"
           :key="item.id"
           class="info-item"
-          @click="router.push(`/article`)"
+          @click="router.push(`/article?id=${item.id}`)"
         >
           <div class="info-title">{{ item.title }}</div>
           <div class="info-meta">
-            <div class="info-date">{{ item.date }}</div>
+            <div class="info-date">{{ item.createdAt.split(' ')[0] }}</div>
             <div class="info-views">浏览量:{{ formatViewCount(item.viewCount) }}</div>
           </div>
         </div>
@@ -185,8 +236,15 @@ onMounted(() => {
     </div>
 
     <!-- 分页功能 -->
-    <div class="example-pagination-block">
-      <el-pagination :page-size="20" :pager-count="5" layout="prev, pager, next" :total="1000" />
+    <div class="example-pagination-block" v-if="total > 0">
+      <el-pagination 
+        v-model:current-page="currentPage" 
+        :page-size="pageSize" 
+        :pager-count="5" 
+        layout="prev, pager, next" 
+        :total="total"
+        @current-change="handlePageChange"
+      />
     </div>
   </div>
 </template>

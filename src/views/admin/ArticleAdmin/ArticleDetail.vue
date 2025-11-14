@@ -1,74 +1,14 @@
-<template>
-  <div class="article-detail-container">
-    <div class="header-section">
-      <div class="header-content">
-        <h1>{{ isEditMode ? '编辑文章' : '添加文章' }}</h1>
-        <el-button type="default" @click="handleCancel" class="back-button">
-          返回
-        </el-button>
-      </div>
-    </div>
-    
-    <div class="form-section">
-      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
-        <!-- 文章标题 -->
-        <el-form-item label="文章标题" prop="title">
-          <el-input v-model="formData.title" placeholder="请输入文章标题" maxlength="100" show-word-limit></el-input>
-        </el-form-item>
-        
-        <!-- 文章品牌 -->
-        <el-form-item label="文章品牌" prop="brandId">
-          <el-select v-model="formData.brandId" placeholder="请选择文章品牌">
-            <el-option v-for="brand in brandOptions" :key="brand.value" :label="brand.label" :value="brand.value"></el-option>
-          </el-select>
-        </el-form-item>
-        
-        <!-- 文章子分类 -->
-        <el-form-item label="文章子分类" prop="categoryId">
-          <el-select v-model="formData.categoryId" placeholder="请选择文章子分类" :loading="loadingCategories">
-            <el-option v-for="category in categoryOptions" :key="category.value" :label="category.label" :value="category.value"></el-option>
-          </el-select>
-        </el-form-item>
-        
-        <!-- 文章内容 -->
-        <el-form-item label="文章内容" prop="content">
-          <!-- 由于没有指定富文本编辑器库，暂时使用增强的textarea，实际项目中可替换为TinyMCE、Quill等富文本编辑器 -->
-          <el-input 
-            v-model="formData.content" 
-            type="textarea" 
-            placeholder="请输入文章内容（支持富文本格式）" 
-            :rows="12"
-            resize="vertical"
-          ></el-input>
-          <div class="text-tips">注：此处可根据项目需求集成富文本编辑器（如TinyMCE、Quill、wangEditor等）</div>
-        </el-form-item>
-        
-        <!-- 查看人数 -->
-        <el-form-item label="查看人数" prop="viewCount">
-          <el-input v-model.number="formData.viewCount" placeholder="请输入查看人数" type="number" min="0"></el-input>
-        </el-form-item>
-        
-        <!-- 发布状态 -->
-        <el-form-item label="发布状态" prop="publishStatus">
-          <el-switch v-model="formData.publishStatus" active-value="1" inactive-value="0" active-text="已发布" inactive-text="草稿"></el-switch>
-        </el-form-item>
-        
-        <!-- 操作按钮 -->
-        <el-form-item>
-          <el-button @click="handleCancel">取消</el-button>
-          <el-button type="primary" @click="handleSubmit" :loading="submitting">{{ isEditMode ? '更新' : '保存' }}</el-button>
-        </el-form-item>
-      </el-form>
-    </div>
-  </div>
-</template>
-
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 // 导入文章相关的API
 import { getArticleDetail, updateArticle, addArticle, getArticleCategoryList } from '@/api/Article.js'
+// 导入文件上传API
+import { uploadFile } from '@/api/Advertisement.js'
+// 导入富文本编辑器组件
+import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+import '@wangeditor/editor/dist/css/style.css'
 
 // 路由相关
 const route = useRoute()
@@ -76,6 +16,9 @@ const router = useRouter()
 
 // 表单引用
 const formRef = ref(null)
+// 富文本编辑器引用
+const editorRef = ref(null)
+const editorInstance = ref(null)
 
 // 提交状态
 const submitting = ref(false)
@@ -106,6 +49,44 @@ const formData = reactive({
   viewCount: 0,
   publishStatus: 0 // 默认为草稿状态
 })
+
+// 富文本编辑器配置
+const editorConfig = {
+  placeholder: '请输入文章内容...',
+  MENU_CONF: {
+    // 自定义图片上传
+    uploadImage: {
+      async customUpload(file, insertFn) {
+        try {
+          // 使用项目中的文件上传接口
+          const res = await uploadFile(file)
+          
+          // 获取返回的真实图片地址
+          const realUrl = res && res.data ? (res.data.url || res.data) : (res && res.url ? res.url : '')
+          
+          if (realUrl) {
+            // 将实际的图片地址插入到编辑器
+            insertFn(realUrl)
+          } else {
+            ElMessage.error('上传图片失败：未返回有效图片地址')
+          }
+        } catch (error) {
+          console.error('上传图片失败:', error)
+          ElMessage.error('上传图片失败，请重试')
+        }
+      },
+      // 其他配置
+      fieldName: 'file',
+      maxFileSize: 5 * 1024 * 1024, // 5MB
+      accept: ['image/jpg', 'image/jpeg', 'image/png', 'image/gif']
+    }
+  }
+}
+
+// 工具栏配置
+const toolbarConfig = {
+  // 默认全部工具栏选项
+}
 
 // 表单验证规则
 const formRules = {
@@ -147,6 +128,21 @@ const loadCategories = async () => {
   }
 }
 
+// 编辑器创建成功回调
+const handleEditorCreated = (editor) => {
+  editorInstance.value = editor
+}
+
+// 编辑器内容变化回调
+const handleEditorChange = (editor) => {
+  formData.content = editor.getHtml()
+}
+
+// 编辑器销毁回调
+const handleEditorDestroyed = () => {
+  editorInstance.value = null
+}
+
 // 加载文章详情
 const loadArticleDetail = async () => {
   if (!isEditMode.value || !articleId.value) return
@@ -156,6 +152,13 @@ const loadArticleDetail = async () => {
     if (response && response.code === '200' && response.data) {
       // 填充表单数据
       Object.assign(formData, response.data)
+      
+      // 等待编辑器初始化完成后再设置内容
+      nextTick(() => {
+        if (editorInstance.value && formData.content) {
+          editorInstance.value.setHtml(formData.content)
+        }
+      })
     } else {
       throw new Error(response?.msg || '获取文章详情失败')
     }
@@ -179,7 +182,8 @@ const handleSubmit = async () => {
       // 确保所有数字字段转换为整数类型
       brandId: formData.brandId ? Number(formData.brandId) : undefined,
       categoryId: formData.categoryId ? Number(formData.categoryId) : undefined,
-      publishStatus: Number(formData.publishStatus),
+      // 确保publishStatus正确转换为整数类型(1为发布，0为草稿)
+      publishStatus: parseInt(formData.publishStatus, 10) || 0,
       viewCount: formData.viewCount ? Number(formData.viewCount) : 0
     }
     
@@ -228,10 +232,94 @@ onMounted(async () => {
   await loadCategories()
   // 如果是编辑模式，加载文章详情
   if (isEditMode.value) {
+    // 等待编辑器组件初始化完成后再加载文章详情
+    await nextTick()
     await loadArticleDetail()
   }
 })
+
+// 页面卸载时销毁编辑器
+onUnmounted(() => {
+  if (editorInstance.value) {
+    editorInstance.value.destroy()
+  }
+})
 </script>
+
+<template>
+  <div class="article-detail-container">
+    <div class="header-section">
+      <div class="header-content">
+        <h1>{{ isEditMode ? '编辑文章' : '添加文章' }}</h1>
+        <el-button type="default" @click="handleCancel" class="back-button">
+          返回
+        </el-button>
+      </div>
+    </div>
+    
+    <div class="form-section">
+      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="120px">
+        <!-- 文章标题 -->
+        <el-form-item label="文章标题" prop="title">
+          <el-input v-model="formData.title" placeholder="请输入文章标题" maxlength="100" show-word-limit></el-input>
+        </el-form-item>
+        
+        <!-- 文章品牌 -->
+        <el-form-item label="文章品牌" prop="brandId">
+          <el-select v-model="formData.brandId" placeholder="请选择文章品牌">
+            <el-option v-for="brand in brandOptions" :key="brand.value" :label="brand.label" :value="brand.value"></el-option>
+          </el-select>
+        </el-form-item>
+        
+        <!-- 文章子分类 -->
+        <el-form-item label="文章子分类" prop="categoryId">
+          <el-select v-model="formData.categoryId" placeholder="请选择文章子分类" :loading="loadingCategories">
+            <el-option v-for="category in categoryOptions" :key="category.value" :label="category.label" :value="category.value"></el-option>
+          </el-select>
+        </el-form-item>
+        
+        <!-- 文章内容 -->
+        <el-form-item label="文章内容" prop="content">
+          <div class="editor-container">
+            <!-- 工具栏 -->
+            <Toolbar
+              :editor="editorInstance"
+              :defaultConfig="toolbarConfig"
+              style="border-bottom: 1px solid #ccc"
+            />
+            <!-- 编辑器 -->
+            <Editor
+              v-model="formData.content"
+              ref="editorRef"
+              :defaultConfig="editorConfig"
+              :mode="'default'"
+              style="height: 400px; overflow-y: hidden;"
+              @onCreated="handleEditorCreated"
+              @onChange="handleEditorChange"
+              @onDestroyed="handleEditorDestroyed"
+            />
+          </div>
+        </el-form-item>
+        
+        <!-- 查看人数 -->
+        <el-form-item label="查看人数" prop="viewCount">
+          <el-input v-model.number="formData.viewCount" placeholder="请输入查看人数" type="number" min="0"></el-input>
+        </el-form-item>
+        
+        <!-- 发布状态 -->
+        <el-form-item label="发布状态" prop="publishStatus">
+          <el-switch v-model="formData.publishStatus" :active-value="1" :inactive-value="0" active-text="已发布" inactive-text="草稿"></el-switch>
+        </el-form-item>
+        
+        <!-- 操作按钮 -->
+        <el-form-item>
+          <el-button @click="handleCancel">取消</el-button>
+          <el-button type="primary" @click="handleSubmit" :loading="submitting">{{ isEditMode ? '更新' : '保存' }}</el-button>
+        </el-form-item>
+      </el-form>
+    </div>
+  </div>
+</template>
 
 <style scoped>
 .article-detail-container {

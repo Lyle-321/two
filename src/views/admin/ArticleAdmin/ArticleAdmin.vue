@@ -118,6 +118,26 @@ const handleSizeChange = (size) => {
   loadArticleList()
 }
 
+// 将主分类映射到brandId
+const getBrandIdByMainCategory = (categoryName) => {
+  const brandMap = {
+    '王殿': 1,
+    '百姓粽': 2,
+    '铭记家点心': 3
+  }
+  return brandMap[categoryName] || ''
+}
+
+// 将子分类映射到categoryId
+const getCategoryIdBySubCategory = (categoryName) => {
+  const categoryMap = {
+    '食品行业知识': 1,
+    '品牌故事': 2,
+    '节令美食推荐': 3
+  }
+  return categoryMap[categoryName] || ''
+}
+
 // 加载文章列表数据
 const loadArticleList = async () => {
   loading.value = true
@@ -126,7 +146,10 @@ const loadArticleList = async () => {
     const params = {
       pageNum: currentPage.value,
       pageSize: pageSize.value,
-      // 根据筛选条件添加可选参数
+      // 添加brandId和categoryId参数
+      ...(mainCategory.value && { brandId: getBrandIdByMainCategory(mainCategory.value) }),
+      ...(subCategory.value && { categoryId: getCategoryIdBySubCategory(subCategory.value) }),
+      // 保留原有的筛选参数
       ...(mainCategory.value && { mainCategory: mainCategory.value }),
       ...(subCategory.value && { subCategory: subCategory.value }),
       ...(searchKeyword.value && { title: searchKeyword.value }) // 根据API可能需要调整参数名
@@ -183,6 +206,8 @@ onMounted(() => {
           <el-option label="全部" value=""></el-option>
           <el-option v-for="option in subCategoryOptions" :key="option.value" :label="option.label" :value="option.value"></el-option>
         </el-select>
+        <!-- 确定按钮 -->
+        <el-button @click="handleSearch" type="primary">确定</el-button>
         
         <!-- 搜索框 -->
         <el-input
@@ -199,6 +224,7 @@ onMounted(() => {
         
         <!-- 重置按钮 -->
         <el-button @click="handleReset">重置</el-button>
+        
       </div>
       
       <!-- 右侧添加按钮 -->

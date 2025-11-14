@@ -1,7 +1,8 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { getProductDetailAllById } from '@/api/Product'
+import { getProductAttributesById } from '@/api/Product'
+import { checkUserFavorite, addUserFavoriteProduct, cancelUserFavoriteProduct } from '@/api/User'
 
 // 产品详情数据
 const productDetail = ref({})
@@ -9,20 +10,94 @@ const route = useRoute()
 
 // 进页面发送请求
 onMounted(async () => {
-   window.scrollTo(0, 0)
+  window.scrollTo(0, 0)
   const productId = route.query.productId
-  const response = await getProductDetailAllById(productId)
+  const response = await getProductAttributesById(productId)
   productDetail.value = response.data
+  
+  // 检查收藏状态
+  await checkFavoriteStatus()
 })
+
+// 检查收藏状态
+const checkFavoriteStatus = async () => {
+  try {
+    // 从本地存储获取用户信息
+    const userInfo = JSON.parse(localStorage.getItem('user')) || {}
+    const userId = userInfo.user?.id
+    const productId = route.query.productId
+    
+    if (!userId || !productId) {
+      console.log('用户未登录或产品ID不存在')
+      return
+    }
+    
+    // 调用接口检查收藏状态
+    const response = await checkUserFavorite({
+      userId: userId,
+      productId: productId
+    })
+    
+    if (response.code === '200') {
+      // 根据返回的data值(true/false)设置收藏状态
+      isFavorite.value = response.data
+    }
+  } catch (error) {
+    console.error('获取收藏状态失败:', error)
+  }
+}
 // 收藏状态管理
 const isFavorite = ref(false)
 
 // 切换收藏状态
-const toggleFavorite = () => {
-  isFavorite.value = !isFavorite.value
-  // 实际项目中这里会调用API保存收藏状态
-  console.log('收藏状态:', isFavorite.value)
+const toggleFavorite = async () => {
+  // 从本地存储获取用户信息和token
+  const userInfo = JSON.parse(localStorage.getItem('user')) || {}
+  const userId = userInfo.user?.id
+  const token = userInfo.token
+  const productId = route.query.productId
+  
+  // 检查是否登录（有token）
+  if (!token || !userId) {
+    alert('请先登录后再收藏商品')
+    return
+  }
+  
+  try {
+    if (!isFavorite.value) {
+      // 添加收藏
+      const response = await addUserFavoriteProduct({
+        userId: userId,
+        productId: productId
+      })
+      
+      if (response.code === '200') {
+        isFavorite.value = true
+      } else {
+        alert('收藏失败：' + (response.message || '未知错误'))
+      }
+    } else {
+      // 取消收藏
+      const response = await cancelUserFavoriteProduct({
+        userId: userId,
+        productId: productId
+      })
+      
+      if (response.code === '200') {
+        isFavorite.value = false
+      } else {
+        alert('取消收藏失败：' + (response.message || '未知错误'))
+      }
+    }
+  } catch (error) {
+    console.error('收藏操作失败:', error)
+    alert('收藏操作失败，请稍后重试')
+    // 回滚状态
+    isFavorite.value = !isFavorite.value
+  }
 }
+
+
 
 
 </script>
@@ -46,115 +121,32 @@ const toggleFavorite = () => {
         <h2 class="section-title">产品详情</h2>
         <div class="detail-content">
           <!-- 这里将显示从后台获取的HTML内容 -->
-          <div class="rich-text">
-            <h3>王殿佛跳墙 - 传统名菜的现代演绎</h3>
-            <p>
-              佛跳墙，又名满坛香、福寿全，是福建省福州市的一道特色名菜，属闽菜系。据传，该菜品是在清道光年间由福州聚春园菜馆老板郑春发研制出来的，又据费孝通先生记，发明此菜者乃一帮要饭的乞丐。
-            </p>
-            <p>
-              佛跳墙通常选用鲍鱼、海参、鱼唇、牦牛皮胶、杏鲍菇、蹄筋、花菇、墨鱼、瑶柱、鹌鹑蛋等汇聚到一起，加入高汤和福建老酒，文火煨制而成。
-            </p>
-
-            <div class="detail-image">
-              <img src="@/assets/fotiaoq.jpg" alt="王殿佛跳墙" class="w-100 rounded-lg shadow-md" />
-            </div>
-
-            <h4>营养价值</h4>
-            <p>
-              佛跳墙富含丰富的蛋白质、矿物质和维生素，具有美容养颜、增强免疫力的功效。此菜味道醇厚，营养丰富，是宴请宾客的首选佳肴。
-            </p>
-
-            <h4>食用建议</h4>
-            <ul>
-              <li>建议在食用前先热透，以充分释放食材的香气</li>
-              <li>可搭配清淡的小菜和米饭食用</li>
-              <li>建议在24小时内食用完毕，以保证最佳口感</li>
-            </ul>
-          </div>
+          <div class="rich-text" v-html="productDetail.content || ''"></div>
         </div>
       </div>
 
       <!-- 下部盒子 - 属性列表区域 -->
       <div class="attributes-section">
         <h2 class="section-title">产品信息</h2>
-        <div class="attributes-grid">
-          <!-- 属性行 -->
-          <div class="attribute-row">
+        <div class="attributes-grid" v-if="productDetail.attributes && productDetail.attributes.length > 0">
+          <div class="attribute-row" v-for="index in Math.ceil(productDetail.attributes.length / 2)" :key="index">
             <div class="attribute-half">
               <div class="attribute-box">
-                <div class="attribute-name">产品名称</div>
-                <div class="attribute-value">王殿佛跳墙</div>
+                <div class="attribute-name">{{ productDetail.attributes[(index - 1) * 2].name }}</div>
+                <div class="attribute-value">{{ productDetail.attributes[(index - 1) * 2].value }}</div>
               </div>
             </div>
-            <div class="attribute-half">
+            <!-- 如果有下一个属性，则显示在同一行的右侧 -->
+            <div class="attribute-half" v-if="(index - 1) * 2 + 1 < productDetail.attributes.length">
               <div class="attribute-box">
-                <div class="attribute-name">规格</div>
-                <div class="attribute-value">500g/罐</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="attribute-row">
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">产地</div>
-                <div class="attribute-value">
-                  福建省福州市没办法就比较分布式框架包括技术比较耗费你法律零三零
-                </div>
-              </div>
-            </div>
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">保质期</div>
-                <div class="attribute-value">12个月</div>
+                <div class="attribute-name">{{ productDetail.attributes[(index - 1) * 2 + 1].name }}</div>
+                <div class="attribute-value">{{ productDetail.attributes[(index - 1) * 2 + 1].value }}</div>
               </div>
             </div>
           </div>
-
-          <div class="attribute-row">
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">存储方式</div>
-                <div class="attribute-value">-18℃冷冻保存</div>
-              </div>
-            </div>
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">主要原料</div>
-                <div class="attribute-value">鲍鱼、海参、鱼唇、花菇等</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="attribute-row">
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">品牌</div>
-                <div class="attribute-value">王殿</div>
-              </div>
-            </div>
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">生产许可证</div>
-                <div class="attribute-value">SC12235012100123</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="attribute-row">
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">食用方法</div>
-                <div class="attribute-value">加热即食</div>
-              </div>
-            </div>
-            <div class="attribute-half">
-              <div class="attribute-box">
-                <div class="attribute-name">包装方式</div>
-                <div class="attribute-value">真空罐装</div>
-              </div>
-            </div>
-          </div>
+        </div>
+        <div v-else class="no-attributes">
+          <p>暂无产品属性信息</p>
         </div>
       </div>
     </div>
@@ -278,6 +270,16 @@ const toggleFavorite = () => {
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* 暂无属性提示样式 */
+.no-attributes {
+  text-align: center;
+  padding: 40px 20px;
+  color: #999;
+  font-size: 14px;
+  background-color: #f8f9fa;
+  border-radius: 6px;
 }
 
 .attribute-row {

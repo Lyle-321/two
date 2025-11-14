@@ -41,10 +41,17 @@ export const deleteProduct = (id) => {
   return request.delete(`/product/delete/${id}`);
 }
 
+// 更新产品
+export const updateProduct = (params) => {
+  return request.put('/product/update', params);
+}
+
+
 // 添加产品详情
 export const addProductDetail = (params) => {
   return request.post('/productDetail/add', params);
 }
+// 
 
 
 // 添加产品属性
@@ -72,8 +79,22 @@ export const getProductDetailById = (id) => {
 
 // 更新产品详情
 export const updateProductDetail = (params) => {
-  return request.post('/productDetail/update', params);
+  return request.put('/productDetail/update', params);
 }
+
+// 根据产品id更新产品详情
+export const updateProductDetailByProductId = (params) => {
+  return request.put('/productDetail/updateByProductId', params);
+}
+
+
+
+
+
+
+
+
+
 
 // 通过id获取产品属性的内容
 export const getProductAttributesById = (id) => {
@@ -90,10 +111,6 @@ export const getProductDetailAllById = (id) => {
     method: 'get'
   })
 }
-
-
-
-
 
 
 

@@ -124,8 +124,18 @@ const fetchCollections = async () => {
       <div class="user-header-section">
         <div class="user-info">
           <div class="user-details">
-            <h1 class="user-name">{{ userlist.nickname || '用户' }}</h1>
-            <p class="user-collection-count">共收藏 {{ collections.length }} 件商品</p>
+            <div class="user-avatar-container">
+              <img 
+                :src="userlist.avatar || '/src/assets/default/默认头像.svg'" 
+                :alt="userlist.nickname || '用户头像'" 
+                class="user-avatar" 
+                @error="$event.target.src = '/src/assets/default/默认头像.svg'"
+              />
+            </div>
+            <div class="user-text-container">
+              <h1 class="user-name">{{ userlist.nickname || '用户' }}</h1>
+              <p class="user-collection-count">共收藏 {{ collections.length }} 件商品</p>
+            </div>
           </div>
         </div>
       </div>
@@ -180,7 +190,7 @@ const fetchCollections = async () => {
               <div class="product-info-container">
                 <h3 class="product-name">{{ item.productName || '商品名称' }}</h3>
                 <div class="product-meta">
-                  <p class="collection-date">收藏时间: {{ item.createdAt || '未知时间' }}</p>
+
                   <p v-if="!item.productName" class="product-warning">商品信息不完整</p>
                 </div>
                 <div class="action-buttons">
@@ -320,120 +330,193 @@ const fetchCollections = async () => {
 }
 
 .collection-list {
-  margin-bottom: 20px;
-}
+    margin-bottom: 20px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+  }
 
-.collection-item {
-  display: flex;
-  border: 1px solid #e0e0e0;
-  border-radius: 8px;
-  overflow: hidden;
-  margin-bottom: 15px;
-  transition: box-shadow 0.3s;
-}
+  .collection-item {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    overflow: hidden;
+    transition: box-shadow 0.3s;
+    background-color: white;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    height: auto;
+    min-height: 240px;
+    max-height: none;
+  }
 
 .collection-item:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
 .product-image-container {
-  width: 120px;
-  height: 120px;
-  overflow: hidden;
-}
+    width: 100%;
+    height: 0;
+    padding-bottom: 80%;
+    position: relative;
+    overflow: hidden;
+  }
 
 .product-image {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .product-info-container {
-  flex: 1;
-  padding: 15px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
+    flex: 1;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-align: left;
+    min-height: 80px;
+  }
 
-/* 移动端响应式样式 - 收藏列表项 */
+/* 移动端响应式样式 - 收藏列表 */
 @media (max-width: 768px) {
-  .collection-item {
-    margin-bottom: 12px;
+    .collection-list {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    
+    .collection-item {
+      min-height: 160px;
+      max-height: none;
+      flex-direction: column;
+      padding: 8px;
+    }
+    
+    .product-image-container {
+      width: 100%;
+      height: 80px;
+      margin-bottom: 6px;
+      padding-bottom: 0;
+    }
+    
+    .product-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .product-info-container {
+      padding: 4px;
+      min-height: 60px;
+      width: 100%;
+    }
+    
+    .product-name {
+      font-size: 11px;
+      margin-bottom: 4px;
+      line-height: 1.2;
+    }
+    
+    .product-meta {
+      margin-bottom: 4px;
+    }
+    
+    .collection-date {
+      font-size: 9px;
+    }
+    
+    .product-warning {
+      font-size: 8px;
+    }
+    
+    .action-buttons {
+      gap: 3px;
+      padding-top: 4px;
+      margin-top: 0;
+    }
+    
+    .view-detail-btn, .remove-collection-btn {
+      padding: 2px 4px;
+      font-size: 9px;
+    }
   }
-  
-  .product-image-container {
-    width: 100px;
-    height: 100px;
-  }
-  
-  .product-info-container {
-    padding: 10px;
-  }
-}
 
 .product-name {
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     color: #333;
-    margin-bottom: 10px;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.3;
+    text-align: center;
   }
 
   .product-meta {
-    margin-bottom: 15px;
+    margin: 0;
   }
 
   .collection-date {
-    font-size: 14px;
-    color: #999;
-    margin: 0 0 8px 0;
-  }
+  font-size: 11px;
+  color: #999;
+  margin: 0;
+}
 
   .product-warning {
-    font-size: 13px;
+    font-size: 10px;
     color: #e6a23c;
     margin: 0;
     background-color: #fdf6ec;
-    padding: 4px 8px;
-    border-radius: 4px;
+    padding: 1px 4px;
+    border-radius: 2px;
     display: inline-block;
   }
 
 /* 移动端响应式样式 - 文本元素 */
 @media (max-width: 768px) {
-  .product-name {
-    font-size: 14px;
-    margin-bottom: 8px;
+    .product-name {
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+    
+    .product-meta {
+      margin-bottom: 6px;
+    }
+    
+    .collection-date {
+      font-size: 10px;
+      margin-bottom: 4px;
+    }
+    
+    .product-warning {
+      font-size: 10px;
+      padding: 1px 4px;
+    }
   }
-  
-  .product-meta {
-    margin-bottom: 10px;
-  }
-  
-  .collection-date {
-    font-size: 12px;
-    margin-bottom: 6px;
-  }
-  
-  .product-warning {
-    font-size: 11px;
-    padding: 3px 6px;
-  }
-}
 
 .action-buttons {
-  display: flex;
-  gap: 10px;
-}
+    display: flex;
+    gap: 6px;
+    margin-top: auto;
+    padding-top: 4px;
+  }
 
-.view-detail-btn, .remove-collection-btn {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: background-color 0.3s;
-}
+  .view-detail-btn, .remove-collection-btn {
+    padding: 4px 8px;
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 11px;
+    transition: background-color 0.3s;
+    flex: 1;
+    text-align: center;
+  }
 
 .view-detail-btn {
   background-color: #409eff;
@@ -466,15 +549,15 @@ const fetchCollections = async () => {
 
 /* 移动端响应式样式 - 按钮元素 */
 @media (max-width: 768px) {
-  .action-buttons {
-    gap: 8px;
+    .action-buttons {
+      gap: 4px;
+    }
+    
+    .view-detail-btn, .remove-collection-btn {
+      padding: 3px 6px;
+      font-size: 10px;
+    }
   }
-  
-  .view-detail-btn, .remove-collection-btn {
-    padding: 6px 12px;
-    font-size: 12px;
-  }
-}
 
 .example-pagination-block {
   margin-top: 20px;
@@ -559,52 +642,86 @@ const fetchCollections = async () => {
 
 /* 用户头部区域样式 */
 .user-header-section {
-  background-color: rgba(255,0,0,0.7);
-  padding: 30px 20px;
-  border-radius: 8px;
-  margin-bottom: 20px;
-  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.15);
-}
+    background-color: white;
+    padding: 30px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    border: 1px solid #e0e0e0;
+  }
 
-.user-info {
-  max-width: 800px;
-  margin: 0 auto;
-}
+  .user-info {
+    max-width: 800px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
 
-.user-details {
-  text-align: center;
-}
+  .user-details {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
 
-.user-name {
-  font-size: 28px;
-  font-weight: 600;
-  color: white;
-  margin: 0 0 10px 0;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-}
+  .user-text-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
 
-.user-collection-count {
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.9);
-  margin: 0;
-}
+.user-avatar-container {
+    margin-bottom: 0;
+  }
+
+  .user-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    border: 3px solid rgba(255, 255, 255, 0.8);
+    object-fit: cover;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  }
+
+  .user-name {
+    font-size: 28px;
+    font-weight: 600;
+    color: #333;
+    margin: 0;
+  }
+
+  .user-collection-count {
+    font-size: 16px;
+    color: #666;
+    margin: 0;
+  }
 
 /* 移动端响应式样式 - 用户头部区域 */
 @media (max-width: 768px) {
-  .user-header-section {
-    padding: 20px 15px;
-    margin-bottom: 15px;
+    .user-header-section {
+      padding: 20px 15px;
+      margin-bottom: 15px;
+    }
+    
+    .user-info {
+      flex-direction: column;
+    }
+    
+    .user-details {
+      flex-direction: column;
+      text-align: center;
+      gap: 10px;
+    }
+    
+    .user-name {
+      font-size: 20px;
+      margin-bottom: 0;
+    }
+    
+    .user-collection-count {
+      font-size: 14px;
+    }
   }
-  
-  .user-name {
-    font-size: 20px;
-    margin-bottom: 8px;
-  }
-  
-  .user-collection-count {
-    font-size: 14px;
-  }
-}
 
 /* 空状态 */
 .empty-state {

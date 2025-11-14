@@ -5,7 +5,7 @@ import { Plus, Delete, Edit } from '@element-plus/icons-vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAddArtStore } from '@/stores/modules/addArt'
 import { uploadFile, deleteFile } from '@/api/Advertisement'
-import { addProduct, addProductDetail, getProductAttributesById, updateProductDetail,addProductAttribute, deleteProductAttribute, updateProductAttribute } from '@/api/Product'
+import { addProduct, addProductDetail, getProductAttributesById,updateProductDetailByProductId  ,updateProduct, updateProductDetail, addProductAttribute, deleteProductAttribute, updateProductAttribute } from '@/api/Product'
 import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
 import '@wangeditor/editor/dist/css/style.css'
 
@@ -54,7 +54,7 @@ const editorConfig = {
 }
 
 // 一开始的服务部内容
-const start = ref('')
+
 
 // 富文本内容提交表单
 const richtext = ref({
@@ -69,6 +69,7 @@ const handleCreated = (editor) => {
 
 // 产品表单数据
 const productForm = reactive({
+  id: '', // 产品ID
   brandId: '', // 品牌ID
   name: '', // 产品名称
   description:'', // 产品描述
@@ -85,7 +86,13 @@ const chooseData = ref([])
 onMounted(() => {
   // 可以从路由参数或全局状态获取品牌ID
   // 这里暂时设置为 '1' 作为示例
-  productForm.brandId = '1'
+  if (route.query.brand === 'wangdian' ) {
+    productForm.brandId = '1'
+  }else if (route.query.brand === 'baixing') {
+    productForm.brandId = '2'
+  } else {
+    productForm.brandId = '3'
+  }
 })
 
 // 预览的本地图片
@@ -103,22 +110,34 @@ const attributeForm = reactive({
   value: ''
 })
 
+// 判断富文本一开始是否为空
+const pded = ref(false)
+
+
 // 根据地址参数判断是新增还是编辑
 if (route.query?.method === 'edit') {
+  productForm.id = route.query?.id || ''
   // 编辑模式，填充表单数据
   const loadProductDetail = async () => {
     try {
       subForm.value = addStore.getArticleData()
+      console.log('编辑开局获取:', subForm.value)
       previewUrl.value = subForm.value.image || ''
       richtext.value.productId = subForm.value.id || ''
       // 通过id异步获取产品详情
       const productDetail = await getProductAttributesById(richtext.value.productId)
+      console.log('获取产品详情:', productDetail)
       // 产品属性
       attributes.value = productDetail.data.attributes || []
       console.log('产品属性:', attributes.value)
       richtext.value.content = productDetail.data.content || ''
+      // 如果富文本不为空，设置pded为true
+      if (richtext.value.content.trim() !== '') {
+        pded.value = true
+      }
+
       oldImage.value = productDetail.data.image || ''
-      start.value = productDetail.data.content || ''
+
       console.log('编辑模式数据:', subForm.value)
       // 将获取的数据映射到表单数据中，实现数据回显
       if (subForm.value) {
@@ -153,8 +172,9 @@ const ddl = ref('')
 const handleImageChange = (file) => {
   if(route.query?.method === 'edit') {
     ddl.value = 1
+  }else if (file) {
+    ddl.value = 2
   }
-
   console.log('选择的图片:', file)
   // Element Plus的上传组件传入的file对象可能包含raw属性，需要使用正确的文件对象
   const fileToUse = file.raw || file
@@ -198,74 +218,286 @@ const formRules = reactive({
 
 
 // 提交表单
-const handleSubmit = async () => {
-    console.log('提交的富文本内容:', richtext.value.content)
-      // 检查是否选择了文件
-      // if (!selectedFile.value) {
-      //   ElMessage.error('请上传产品封面图片')
-      //   return
-      // }
-      
-      // 富文本中的图片已在上传时使用真实地址，无需额外处理
-      
-      // 将富文本内容添加到表单数据中
-      productForm.content = content
-      
-      try {
-        // 如果是编辑模式，并且和开始的图片不同，先删除旧图片
-        if (ddl.value === 1) {
-          const res = await deleteFile(oldImage.value.split('/').pop())
-          console.log('删除旧图片响应:', res)
-        }
-       
-        const res = await uploadFile(selectedFile.value)
-        // 更新产品表单中的图片路径
-        if (res && res.data) {
-          productForm.image = res.data.url || res.data
-        } else if (res && res.url) {
-          productForm.image = res.url
-        }
+// 图片压缩函数
+const compressImage = (file) => {
+  return new Promise((resolve, reject) => {
+    // 创建FileReader读取图片
+    const reader = new FileReader()
+    reader.readAsDataURL(file)
+    reader.onload = (event) => {
+      // 创建Image对象加载图片
+      const img = new Image()
+      img.src = event.target.result
+      img.onload = () => {
+        // 创建canvas进行压缩
+        const canvas = document.createElement('canvas')
+        const ctx = canvas.getContext('2d')
         
-        // 这里可以发送请求保存产品数据
-        console.log('提交的产品数据:', productForm)
-        const ress = await addProduct(productForm)
-        console.log('添加产品响应:', ress)
-          // 新增产品时，将返回的产品ID设置到richtext对象中
-        richtext.value.productId = ress.data.id
-          console.log('产品ID赋值成功:', richtext.value.productId)
-      
-      // 确保有产品ID才提交详情
-      console.log('检查产品ID前的值:', richtext.value.productId)
-      if (!richtext.value.productId) {
-          ElMessage.error('无法获取产品ID，无法添加产品详情')
-          return
-        }
-
-        // 如果富文本为空就调用增加接口
-        console.log('检查富文本内容前的值:', richtext.value.content)
-        if (!start.value) {
-           // 新增模式，添加产品详情
-          const resDetail = await addProductDetail(richtext.value)
-          console.log('新增产品详情响应:', resDetail)
-          if (resDetail.code = 200) {
-            ElMessage.success('产品详情添加成功')
-          } else {
-            ElMessage.error('产品详情添加失败')
+        // 设置压缩后的尺寸（保持原比例）
+        let width = img.width
+        let height = img.height
+        const maxWidth = 1024 // 最大宽度
+        const maxHeight = 1024 // 最大高度
+        
+        if (width > height) {
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width)
+            width = maxWidth
           }
         } else {
-          // 编辑模式，更新产品详情
-          const resDetail = await updateProductDetail(richtext.value)
-          console.log('更新产品详情响应:', resDetail)
+          if (height > maxHeight) {
+            width = Math.round((width * maxHeight) / height)
+            height = maxHeight
+          }
         }
-        // 返回上一页
-        setTimeout(() => {
-          router.back()
-        }, 1500)
-      } catch (error) {
-        console.error('上传失败:', error)
-        ElMessage.error('图片上传失败，请重试')
+        
+        canvas.width = width
+        canvas.height = height
+        
+        // 绘制压缩后的图片
+        ctx.drawImage(img, 0, 0, width, height)
+        
+        // 转换为Blob
+        canvas.toBlob(
+          (blob) => {
+            if (blob) {
+              // 创建新的File对象
+              const compressedFile = new File([blob], file.name, {
+                type: file.type,
+                lastModified: Date.now()
+              })
+              resolve(compressedFile)
+            } else {
+              reject(new Error('图片压缩失败'))
+            }
+          },
+          file.type || 'image/jpeg',
+          0.6 // 压缩质量（0-1之间）
+        )
+      }
+      img.onerror = () => reject(new Error('图片加载失败'))
+    }
+    reader.onerror = () => reject(new Error('文件读取失败'))
+  })
+}
+
+const handleSubmit = async () => {
+  console.log('开始提交表单，当前模式:', route.query?.method)
+  console.log('提交的富文本内容:', richtext.value.content)
+  console.log('提交前的richtext.productId:', richtext.value.productId)
+  
+  // 检查是否选择了文件
+  // if (!selectedFile.value) {
+  //   ElMessage.error('请上传产品封面图片')
+  //   return
+  // }
+  
+  // 富文本中的图片已在上传时使用真实地址，无需额外处理
+  
+  // 将富文本内容添加到表单数据中      
+  try {
+    // 处理图片上传逻辑
+    if (ddl.value === 1) {
+      const res = await deleteFile(oldImage.value.split('/').pop())
+      console.log('删除旧图片响应:', res)
+      // 先压缩图片再上传
+      const compressedFile = await compressImage(selectedFile.value)
+      console.log('压缩前图片大小:', (selectedFile.value.size / 1024).toFixed(2) + 'KB')
+      console.log('压缩后图片大小:', (compressedFile.size / 1024).toFixed(2) + 'KB')
+      const ress = await uploadFile(compressedFile)
+      // 更新产品表单中的图片路径
+      productForm.image = ress.data.url || ress.data
+    } else if (ddl.value === 2) {
+      // 先压缩图片再上传
+      const compressedFile = await compressImage(selectedFile.value)
+      console.log('压缩前图片大小:', (selectedFile.value.size / 1024).toFixed(2) + 'KB')
+      console.log('压缩后图片大小:', (compressedFile.size / 1024).toFixed(2) + 'KB')
+      const ress = await uploadFile(compressedFile)
+      // 更新产品表单中的图片路径
+      productForm.image = ress.data.url || ress.data
+    }
+    
+    // 确保在编辑模式下productId已设置
+    if (route.query?.method === 'edit' && !richtext.value.productId) {
+      // 如果productId未设置，尝试从表单或路由参数获取
+      richtext.value.productId = productForm.id || route.query?.id
+      console.log('编辑模式下补充设置productId:', richtext.value.productId)
+    }
+    
+    // 这里可以发送请求保存产品数据
+    console.log('提交的产品数据:', productForm)
+    let productId = ''
+    
+    if (route.query?.method === 'edit') {
+      // 编辑模式，更新产品
+      const ress = await updateProduct(productForm)
+      console.log('更新产品响应:', ress)
+      
+      // 确保productId存在 - 多层保障机制
+      productId = richtext.value.productId || productForm.id || route.query?.id
+      console.log('编辑模式下确定的productId:', productId, '来源:', 
+        richtext.value.productId ? 'richtext' : (productForm.id ? 'productForm' : (route.query?.id ? 'route' : '无')))
+      
+      if (!productId) {
+        console.error('编辑模式下缺少productId，无法更新产品详情')
+        ElMessage.error('缺少产品ID，无法更新产品详情')
+        return
+      }
+      
+      // 检查富文本内容
+      if (!richtext.value.content) {
+        console.error('富文本内容为空')
+        ElMessage.error('富文本内容不能为空')
+        return
+      }
+      
+      // 构造参数对象
+      const detailParams = {
+        productId: productId,
+        content: richtext.value.content
+      }
+      
+      console.log('准备调用updateProductDetail，参数:', detailParams)
+      
+      try {
+        // 强制调用更新产品详情API
+        const resDetail = await updateProductDetailByProductId (detailParams)
+        console.log('更新产品详情响应:', resDetail)
+        
+        if (resDetail.code === 200) {
+          ElMessage.success('产品详情更新成功')
+        } else {
+          ElMessage.error('产品详情更新失败: ' + (resDetail.message || '未知错误'))
+        }
+      } catch (detailError) {
+        console.error('调用updateProductDetailByProductId 接口失败:', detailError)
+        ElMessage.error('更新产品详情时出错: ' + (detailError.message || '网络错误'))
+      }
+    } else {
+      // 新增模式，添加产品
+      const ress = await addProduct(productForm)
+      console.log('添加产品响应:', ress)
+      // 新增产品时，将返回的产品ID设置到richtext对象中
+      richtext.value.productId = ress.data.id
+      productId = ress.data.id
+      console.log('产品ID赋值成功:', productId)
+      
+      // 确保有产品ID才提交详情
+      console.log('检查产品ID前的值:', productId)
+      if (!productId) {
+        ElMessage.error('无法获取产品ID，无法添加产品详情')
+        return
+      }
+      
+      // 新增模式，调用添加产品详情API，传递productId和content参数
+      const detailParams = {
+        productId: productId,
+        content: richtext.value.content
+      }
+      const resDetail = await addProductDetail(detailParams)
+      console.log('新增产品详情响应:', resDetail)
+      if (resDetail.code === 200) {
+        ElMessage.success('产品详情添加成功')
+      } else {
+        ElMessage.error('产品详情添加失败')
       }
     }
+    
+    // 批量处理属性变更
+    await processAttributeChanges(productId)
+    
+    // 返回上一页
+    setTimeout(() => {
+      router.back()
+    }, 1500)
+  } catch (error) {
+    console.error('提交表单失败:', error)
+    // 更具体的错误信息
+    if (error.response && error.response.data && error.response.data.message) {
+      ElMessage.error('提交失败: ' + error.response.data.message)
+    } else {
+      ElMessage.error('提交失败，请重试')
+    }
+  }
+}
+
+// 批量处理属性变更
+const processAttributeChanges = async (productId) => {
+  if (!productId) {
+    console.error('缺少productId，无法处理属性变更')
+    return
+  }
+  
+  console.log('开始处理属性变更，productId:', productId)
+  console.log('当前属性列表:', attributes.value)
+  
+  let hasChanges = false
+  
+  // 处理删除的属性
+  const deletedAttributes = attributes.value.filter(attr => attr._changeStatus === 'deleted')
+  if (deletedAttributes.length > 0) {
+    hasChanges = true
+    console.log('删除的属性数量:', deletedAttributes.length)
+    
+    for (const attr of deletedAttributes) {
+      try {
+        await deleteProductAttribute(attr.id)
+        console.log('删除属性成功:', attr.id)
+      } catch (error) {
+        console.error('删除属性失败:', attr.id, error)
+        // 继续处理其他属性，不中断整个流程
+      }
+    }
+  }
+  
+  // 处理更新的属性
+  const updatedAttributes = attributes.value.filter(attr => attr._changeStatus === 'updated')
+  if (updatedAttributes.length > 0) {
+    hasChanges = true
+    console.log('更新的属性数量:', updatedAttributes.length)
+    
+    for (const attr of updatedAttributes) {
+      try {
+        await updateProductAttribute({
+          id: attr.id,
+          productId,
+          name: attr.name,
+          value: attr.value
+        })
+        console.log('更新属性成功:', attr.id)
+      } catch (error) {
+        console.error('更新属性失败:', attr.id, error)
+        // 继续处理其他属性，不中断整个流程
+      }
+    }
+  }
+  
+  // 处理新增的属性
+  const createdAttributes = attributes.value.filter(attr => attr._changeStatus === 'created')
+  if (createdAttributes.length > 0) {
+    hasChanges = true
+    console.log('新增的属性数量:', createdAttributes.length)
+    
+    for (const attr of createdAttributes) {
+      try {
+        await addProductAttribute({
+          productId,
+          name: attr.name,
+          value: attr.value
+        })
+        console.log('新增属性成功:', attr.name)
+      } catch (error) {
+        console.error('新增属性失败:', attr.name, error)
+        // 继续处理其他属性，不中断整个流程
+      }
+    }
+  }
+  
+  if (hasChanges) {
+    ElMessage.success('产品属性更新成功')
+  }
+}
+  
 // 取消操作
 const handleCancel = () => {
   ElMessageBox.confirm('确定要取消吗？未保存的内容将丢失', '提示', {
@@ -296,39 +528,39 @@ const openEditAttributeDialog = (attr) => {
 }
 
 // 删除属性
-const handleDeleteAttribute = async (attr) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除属性「${attr.name}」吗？`,
-      '删除确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      }
-    )
-    
-    // 调用删除API
-    await deleteProductAttribute(attr.id)
-    
-    // 从本地数据中移除
+const handleDeleteAttribute = (attr) => {
+  ElMessageBox.confirm(
+    `确定要删除属性「${attr.name}」吗？`,
+    '删除确认',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    }
+  ).then(() => {
     const index = attributes.value.findIndex(item => item.id === attr.id)
     if (index !== -1) {
-      attributes.value.splice(index, 1)
+      // 检查是否是临时新增的属性（未提交到服务器的）
+      if (attr.id.startsWith('temp_')) {
+        // 临时新增的属性直接从数组中移除
+        attributes.value.splice(index, 1)
+      } else {
+        // 已存在的属性标记为待删除
+        attributes.value[index] = {
+          ...attributes.value[index],
+          _changeStatus: 'deleted'
+        }
+      }
     }
     
-    ElMessage.success('属性删除成功')
-  } catch (error) {
-    // 用户取消删除也会进入catch，此时不需要显示错误消息
-    if (error !== 'cancel') {
-      console.error('删除属性失败:', error)
-      ElMessage.error('删除属性失败')
-    }
-  }
+    ElMessage.success('属性已标记为删除')
+  }).catch(() => {
+    // 用户取消删除，无需处理
+  })
 }
 
 // 保存属性
-const handleSaveAttribute = async () => {
+const handleSaveAttribute = () => {
   if (!attributeForm.name.trim()) {
     ElMessage.error('请输入属性名称')
     return
@@ -339,52 +571,33 @@ const handleSaveAttribute = async () => {
     return
   }
   
-  try {
-    const productId = richtext.value.productId
-    
-    if (editingAttribute.value) {
-      // 更新属性
-      await updateProductAttribute({
-        id: editingAttribute.value.id,
-        productId,
+  if (editingAttribute.value) {
+    // 更新属性
+    const index = attributes.value.findIndex(attr => attr.id === editingAttribute.value.id)
+    if (index !== -1) {
+      attributes.value[index] = {
+        ...attributes.value[index],
         name: attributeForm.name,
-        value: attributeForm.value
-      })
-      
-      // 更新本地数据
-      const index = attributes.value.findIndex(attr => attr.id === editingAttribute.value.id)
-      if (index !== -1) {
-        attributes.value[index] = {
-          ...attributes.value[index],
-          name: attributeForm.name,
-          value: attributeForm.value
-        }
+        value: attributeForm.value,
+        _changeStatus: 'updated' // 标记为已更新
       }
-      
-      ElMessage.success('属性更新成功')
-    } else {
-      // 添加新属性
-      const res = await addProductAttribute({
-        productId,
-        name: attributeForm.name,
-        value: attributeForm.value
-      })
-      
-      // 添加到本地数据
-      attributes.value.push({
-        id: res.data.id, // 假设接口返回新属性的ID
-        name: attributeForm.name,
-        value: attributeForm.value
-      })
-      
-      ElMessage.success('属性添加成功')
     }
     
-    dialogVisible.value = false
-  } catch (error) {
-    console.error('保存属性失败:', error)
-    ElMessage.error('保存属性失败')
+    ElMessage.success('属性已更新')
+  } else {
+    // 添加新属性，使用临时ID，提交时会替换
+    const tempId = `temp_${Date.now()}_${Math.floor(Math.random() * 1000)}`
+    attributes.value.push({
+      id: tempId,
+      name: attributeForm.name,
+      value: attributeForm.value,
+      _changeStatus: 'created' // 标记为新增
+    })
+    
+    ElMessage.success('属性已添加')
   }
+  
+  dialogVisible.value = false
 }
 
 // 组件销毁时的清理工作
@@ -472,7 +685,7 @@ onUnmounted(() => {
       </div>
       
       <!-- 产品属性展示区域 -->
-      <div class="attributes-section" v-if="route.query?.method === 'edit' && attributes.length > 0">
+      <div class="attributes-section" v-if="route.query?.method === 'edit' || (route.query?.method !== 'edit')">
         <div class="headers">
           <h3 class="section-title">产品属性</h3>
           <div class="button">
