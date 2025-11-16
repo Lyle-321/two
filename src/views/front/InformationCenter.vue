@@ -85,32 +85,32 @@ const handlePageChange = (pageNum) => {
 const fetchData = async () => {
   try {
     loading.value = true
-    
+
     // 构建请求参数
     const params = {
       pageNum: currentPage.value,
       pageSize: pageSize.value
     }
-    
+
     // 如果有品牌ID，添加到参数中（对应子分类）
     if (activeBrandId.value) {
       params.brandId = activeBrandId.value
     }
-    
+
     // 如果有分类ID，添加到参数中（对应主分类）
     if (activeCategoryId.value) {
       params.categoryId = activeCategoryId.value
     }
-    
+
     console.log('请求参数:', params)
-    
+
     // 调用真实API获取数据
     const response = await getArticleList(params)
-    
+
     if (response && response.code === '200' && response.data) {
       // 过滤只保留已发布(publishStatus=1)的文章
       const publishedArticles = response.data.records.filter(item => item.publishStatus === 1)
-      
+
       // 格式化数据，只保留需要的字段
       infoList.value = publishedArticles.map(item => ({
         id: item.id,
@@ -118,7 +118,7 @@ const fetchData = async () => {
         createdAt: item.createdAt || '',
         viewCount: item.viewCount
       }))
-      
+
       // 更新分页信息
       total.value = response.data.total
     }
@@ -237,11 +237,11 @@ onMounted(async () => {
 
     <!-- 分页功能 -->
     <div class="example-pagination-block" v-if="total > 0">
-      <el-pagination 
-        v-model:current-page="currentPage" 
-        :page-size="pageSize" 
-        :pager-count="5" 
-        layout="prev, pager, next" 
+      <el-pagination
+        v-model:current-page="currentPage"
+        :page-size="pageSize"
+        :pager-count="5"
+        layout="prev, pager, next"
         :total="total"
         @current-change="handlePageChange"
       />
@@ -595,18 +595,25 @@ onMounted(async () => {
   }
 
   .info-item {
-    flex-direction: column;
-    height: auto;
-    padding: 15px;
+    flex-direction: row;
     align-items: flex-start;
-    gap: 10px;
+    height: auto;
+    padding: 10px 12px;
+    gap: 8px;
   }
 
   .info-meta {
-    align-self: flex-end;
+    align-self: auto;
     align-items: flex-end;
-    width: 100%;
-    margin-left: 0;
+    width: auto;
+    margin-left: 8px;
+    min-width: 100px;
+    gap: 4px;
+  }
+
+  .info-title {
+    flex: 1;
+    margin-right: 8px;
   }
 }
 .breadcrumb-nav {

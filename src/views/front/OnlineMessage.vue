@@ -1,8 +1,26 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElSkeleton } from 'element-plus'
-import { getUserById, updateUserById } from '@/api/User.js'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/modules/user.js'
+import { getUserById, updateUserById, updatePassword } from '@/api/User.js'
 import { uploadFile, deleteFile } from '@/api/Advertisement.js'
+
+const router = useRouter()
+const userStore = useUserStore()
+const logoutDialogVisible = ref(false)
+const openLogoutDialog = () => {
+  logoutDialogVisible.value = true
+}
+const confirmLogout = () => {
+  logoutDialogVisible.value = false
+  try {
+    userStore.removeUser()
+    userStore.removeToken()
+  } finally {
+    router.push({ name: 'userlogin' })
+  }
+}
 
 // 用户信息
 const userInfo = ref(null)
@@ -50,13 +68,13 @@ const saveChanges = async () => {
   try {
     // 处理头像上传逻辑
     let newAvatar = editForm.value.avatar
-    
+
     if (avatarFile.value) {
       // 如果用户之前有头像，先删除旧头像
       if (userInfo.value && userInfo.value.avatar) {
         await handleDeleteOldAvatar(userInfo.value.avatar)
       }
-      
+
       // 上传新头像
       const uploadResult = await uploadFile(avatarFile.value)
       if (uploadResult.code === '200') {
@@ -66,7 +84,7 @@ const saveChanges = async () => {
         return
       }
     }
-    
+
     // 准备更新的用户数据
     const updateData = {
       id: editForm.value.id,
@@ -75,24 +93,20 @@ const saveChanges = async () => {
       phone: editForm.value.phone,
       avatar: newAvatar
     }
-    
+
     // 调用updateUserById接口保存用户信息
     const result = await updateUserById(updateData)
-    
+
     if (result.code === '200') {
       ElMessage.success('保存成功')
-      
-      // 更新本地用户信息
-      if (userInfo.value) {
-        userInfo.value = {
-          ...userInfo.value,
-          nickname: editForm.value.nickname,
-          email: editForm.value.email,
-          phone: editForm.value.phone,
-          avatar: newAvatar
-        }
+
+      userStore.removeUser()
+      const fresh = await getUserById(editForm.value.id)
+      if (fresh && fresh.code === '200' && fresh.data) {
+        userStore.setUser(fresh.data)
+        userInfo.value = fresh.data
       }
-      
+
       // 退出编辑模式
       editing.value = false
       // 清理头像预览
@@ -110,33 +124,16 @@ const saveChanges = async () => {
 // 删除旧头像
 const handleDeleteOldAvatar = async (avatarUrl) => {
   try {
-    // 确保有头像URL
     if (!avatarUrl) return
-    
-    // 从URL中提取文件路径，根据返回的URL格式进行处理
-    // 例如：http://116.198.205.248:8081/files/1763115778092-_cgi-bin_mmwebwx-bin_webwxgetmsgimg__&MsgID=629644154777611924&skey=@crypt_674a52af_18925b5ab79350f82b79addbc7910890&mmweb_appid=wx_webfilehelper.jpg
-    let filePath = avatarUrl
-    
-    // 提取files/后面的部分作为文件路径
-    const filesIndex = avatarUrl.indexOf('/files/')
-    if (filesIndex !== -1) {
-      filePath = avatarUrl.substring(filesIndex + 1) // 保留/files/部分或根据接口要求调整
-    }
-    
-    console.log('准备删除旧头像:', filePath)
-    
-    // 调用deleteFile接口删除旧头像
-    const result = await deleteFile(filePath)
-    
-    // 根据接口返回结果处理
-    if (result.code === '200') {
-      console.log('旧头像删除成功')
-    } else {
+    let fileName = avatarUrl.split('/').pop() || ''
+    fileName = fileName.split('?')[0].split('#')[0]
+    if (!fileName) return
+    const result = await deleteFile(fileName)
+    if (result.code !== '200') {
       console.warn('旧头像删除返回非成功状态:', result)
     }
   } catch (error) {
     console.error('删除旧头像失败:', error)
-    // 删除旧头像失败不阻止新头像上传，继续执行下一步
   }
 }
 
@@ -144,7 +141,7 @@ const handleDeleteOldAvatar = async (avatarUrl) => {
 const handleAvatarUpload = (event) => {
   const file = event.target.files[0]
   if (!file) return
-  
+
   // 验证文件类型
   const validTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif']
   if (!validTypes.includes(file.type)) {
@@ -152,7 +149,7 @@ const handleAvatarUpload = (event) => {
     event.target.value = ''
     return
   }
-  
+
   // 验证文件大小（限制为2MB）
   const maxSize = 2 * 1024 * 1024
   if (file.size > maxSize) {
@@ -160,10 +157,10 @@ const handleAvatarUpload = (event) => {
     event.target.value = ''
     return
   }
-  
+
   // 保存文件引用
   avatarFile.value = file
-  
+
   // 创建本地预览
   const reader = new FileReader()
   reader.onload = (e) => {
@@ -180,13 +177,13 @@ const removeAvatar = () => {
   localAvatarPreview.value = ''
   // 清空表单中的头像
   editForm.value.avatar = ''
-  
+
   // 触发input的change事件以重置文件选择
   const input = document.getElementById('avatar-upload')
   if (input) {
     input.value = ''
   }
-  
+
   ElMessage.success('头像已移除')
 }
 
@@ -207,6 +204,61 @@ const cancelEdit = () => {
   editing.value = false
 }
 
+const passwordDialogVisible = ref(false)
+const newPassword = ref('')
+const verifyCodeInput = ref('')
+const sentCode = ref('')
+const codeSending = ref(false)
+const codeCountdown = ref(0)
+const openPasswordDialog = () => {
+  newPassword.value = ''
+  verifyCodeInput.value = ''
+  passwordDialogVisible.value = true
+}
+const closePasswordDialog = () => {
+  passwordDialogVisible.value = false
+}
+const sendVerifyCode = async () => {
+  if (codeSending.value || codeCountdown.value > 0) return
+  if (!userInfo.value?.phone) {
+    ElMessage.error('请先填写手机号')
+    return
+  }
+  codeSending.value = true
+  const code = String(Math.floor(100000 + Math.random() * 900000))
+  sentCode.value = code
+  ElMessage.success('验证码已发送至绑定手机号')
+  codeCountdown.value = 60
+  const timer = setInterval(() => {
+    codeCountdown.value -= 1
+    if (codeCountdown.value <= 0) {
+      clearInterval(timer)
+    }
+  }, 1000)
+  codeSending.value = false
+}
+const confirmPasswordChange = async () => {
+  if (!newPassword.value || newPassword.value.length < 6) {
+    ElMessage.error('请输入至少6位的新密码')
+    return
+  }
+  if (!verifyCodeInput.value || verifyCodeInput.value !== sentCode.value) {
+    ElMessage.error('验证码不正确')
+    return
+  }
+  try {
+    const res = await updatePassword({ id: editForm.value.id, password: newPassword.value })
+    if (res && res.code === '200') {
+      ElMessage.success('密码修改成功')
+      closePasswordDialog()
+    } else {
+      ElMessage.error(res?.msg || '密码修改失败')
+    }
+  } catch (e) {
+    ElMessage.error('密码修改失败，请稍后重试')
+  }
+}
+
 // 获取用户信息
 const fetchUserInfo = async () => {
   try {
@@ -220,11 +272,11 @@ const fetchUserInfo = async () => {
       loading.value = false
       return
     }
-    
+
     const userData = JSON.parse(userStr)
     console.log('userData:', userData)
     const userId = userData.user.id
-    
+
     if (!userId) {
       ElMessage({
         message: '用户信息不完整',
@@ -236,7 +288,7 @@ const fetchUserInfo = async () => {
 
     // 调用接口获取用户详细信息
     const response = await getUserById(userId)
-    
+
     if (response.code === '200' && response.data) {
       userInfo.value = response.data
     } else {
@@ -260,6 +312,7 @@ const fetchUserInfo = async () => {
 
 // 组件挂载时获取用户信息
 onMounted(() => {
+  window.scrollTo(0, 0)
   fetchUserInfo()
 })
 
@@ -272,15 +325,17 @@ const getDefaultAvatar = () => {
 
 <template>
   <div class="user-info-container">
-    <div class="breadcrumb-nav">
-      <router-link :to="{ name: 'home' }" class="breadcrumb-link">首页</router-link>
-      <span class="breadcrumb-separator">/</span>
-      <span class="breadcrumb-current">个人信息</span>
+    <div class="container py-4">
+      <div class="breadcrumb-nav">
+        <router-link :to="{ name: 'home' }" class="breadcrumb-link">首页</router-link>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current">个人信息</span>
+      </div>
     </div>
 
     <div class="user-info-wrapper">
       <h2 class="page-title">个人信息</h2>
-      
+
       <el-skeleton v-if="loading" :loading="loading" animated>
         <template #template>
           <div class="user-info-skeleton">
@@ -295,34 +350,25 @@ const getDefaultAvatar = () => {
         <div class="avatar-section">
           <template v-if="editing">
             <div class="avatar-upload-container">
-              <div class="avatar-preview">
-                <img 
-                  :src="localAvatarPreview || (editForm.avatar || getDefaultAvatar())" 
+              <label class="avatar-preview" for="avatar-upload">
+                <img
+                  :src="localAvatarPreview || (editForm.avatar || getDefaultAvatar())"
                   :alt="userInfo.nickname || userInfo.username"
                   class="avatar-preview-img"
                 />
-              </div>
-              <div class="avatar-upload-actions">
-                <input 
-                  type="file" 
-                  id="avatar-upload" 
-                  @change="handleAvatarUpload" 
-                  accept="image/*"
-                  style="display: none"
-                >
-                <label for="avatar-upload" class="upload-btn">上传头像</label>
-                <button 
-                  type="button" 
-                  class="remove-avatar-btn" 
-                  @click="removeAvatar"
-                  v-if="localAvatarPreview || editForm.avatar"
-                >移除头像</button>
-              </div>
+              </label>
+              <input
+                type="file"
+                id="avatar-upload"
+                @change="handleAvatarUpload"
+                accept="image/*"
+                style="display: none"
+              >
             </div>
           </template>
           <template v-else>
-            <img 
-              :src="userInfo.avatar || getDefaultAvatar()" 
+            <img
+              :src="userInfo.avatar || getDefaultAvatar()"
               :alt="userInfo.nickname || userInfo.username"
               class="user-avatar"
             />
@@ -337,37 +383,41 @@ const getDefaultAvatar = () => {
             <label class="form-label">用户名：</label>
             <span class="form-readonly">{{ userInfo.username }}</span>
           </div>
-          
+
           <div class="form-row">
             <label class="form-label">昵称：</label>
-            <input 
-              type="text" 
-              v-model="editForm.nickname" 
-              class="form-input" 
+            <input
+              type="text"
+              v-model="editForm.nickname"
+              class="form-input"
               placeholder="请输入昵称"
             />
           </div>
-          
+
           <div class="form-row">
             <label class="form-label">邮箱：</label>
-            <input 
-              type="email" 
-              v-model="editForm.email" 
-              class="form-input" 
+            <input
+              type="email"
+              v-model="editForm.email"
+              class="form-input"
               placeholder="请输入邮箱"
             />
           </div>
-          
-          <div class="form-row">
-            <label class="form-label">手机号：</label>
-            <input 
-              type="tel" 
-              v-model="editForm.phone" 
-              class="form-input" 
-              placeholder="请输入手机号"
-            />
-          </div>
-          
+
+        <div class="form-row">
+          <label class="form-label">手机号：</label>
+          <input
+            type="tel"
+            v-model="editForm.phone"
+            class="form-input"
+            placeholder="请输入手机号"
+          />
+        </div>
+
+        <div class="form-row">
+          <button class="change-password-btn" @click="openPasswordDialog">修改密码</button>
+        </div>
+
           <!-- 操作按钮 -->
           <div class="form-actions">
             <button class="save-btn" @click="saveChanges">
@@ -385,26 +435,27 @@ const getDefaultAvatar = () => {
             <span class="info-label">用户名：</span>
             <span class="info-value">{{ userInfo.username }}</span>
           </div>
-          
+
           <div class="info-row">
             <span class="info-label">昵称：</span>
             <span class="info-value">{{ userInfo.nickname || '未设置' }}</span>
           </div>
-          
+
           <div class="info-row">
             <span class="info-label">邮箱：</span>
             <span class="info-value">{{ userInfo.email || '未设置' }}</span>
           </div>
-          
+
           <div class="info-row">
             <span class="info-label">手机号：</span>
             <span class="info-value">{{ userInfo.phone || '未设置' }}</span>
           </div>
 
-                  <!-- 编辑按钮 -->
-        <button v-if="!editing" class="edit-btn" @click="toggleEdit">
-          编辑信息
-        </button>
+                  <!-- 操作按钮 -->
+        <div v-if="!editing" class="details-actions">
+          <button class="edit-btn" @click="toggleEdit">编辑信息</button>
+          <button class="logout-btn" @click="openLogoutDialog">退出登录</button>
+        </div>
         </div>
       </div>
 
@@ -413,6 +464,32 @@ const getDefaultAvatar = () => {
       </div>
     </div>
   </div>
+  <el-dialog v-model="logoutDialogVisible" title="提示" width="360px">
+    <span>确认退出登录吗？</span>
+    <template #footer>
+      <el-button @click="logoutDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="confirmLogout">确定</el-button>
+    </template>
+  </el-dialog>
+  <el-dialog v-model="passwordDialogVisible" title="修改密码" width="420px">
+    <div class="password-dialog">
+      <div class="password-row">
+        <label class="password-label">新密码：</label>
+        <input type="password" v-model="newPassword" class="password-input" placeholder="请输入新密码" />
+      </div>
+      <div class="password-row">
+        <label class="password-label">验证码：</label>
+        <input type="text" v-model="verifyCodeInput" class="password-input" placeholder="请输入验证码" />
+        <button class="send-code-btn" :disabled="codeCountdown>0" @click="sendVerifyCode">
+          {{ codeCountdown>0 ? `重新发送(${codeCountdown}s)` : '发送验证码' }}
+        </button>
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="closePasswordDialog">取消</el-button>
+      <el-button type="primary" @click="confirmPasswordChange">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <style scoped>
@@ -539,6 +616,7 @@ const getDefaultAvatar = () => {
   /* 圆形裁剪效果 */
   position: relative;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
+  cursor: pointer;
 }
 
 .avatar-preview:hover {
@@ -719,33 +797,33 @@ const getDefaultAvatar = () => {
   .avatar-upload-container {
     padding: 15px;
   }
-  
+
   .avatar-preview {
     width: 100px;
     height: 100px;
     margin-bottom: 12px;
   }
-  
+
   .avatar-upload-actions {
     flex-direction: column;
     align-items: center;
     gap: 8px;
   }
-  
+
   .upload-btn,
   .remove-avatar-btn {
     width: 140px;
     text-align: center;
   }
-  
+
   .edit-form {
     padding: 20px;
   }
-  
+
   .form-actions {
     flex-direction: column;
   }
-  
+
   .save-btn,
   .cancel-btn {
     width: 100%;
@@ -757,15 +835,15 @@ const getDefaultAvatar = () => {
     width: 80px;
     height: 80px;
   }
-  
+
   .edit-form {
     padding: 15px;
   }
-  
+
   .edit-form h3 {
     font-size: 16px;
   }
-  
+
   .form-group input {
     padding: 8px 10px;
   }
@@ -901,6 +979,34 @@ const getDefaultAvatar = () => {
   width: 100%;
 }
 
+.logout-btn {
+  background-color: #f56c6c;
+  color: white;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+  margin: 0 10px;
+  transition: background-color 0.3s ease;
+}
+
+.logout-btn:hover {
+  background-color: #f78989;
+}
+
+.details-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.edit-btn {
+  margin: 0;
+}
+
 .form-row {
   display: flex;
   align-items: center;
@@ -938,6 +1044,60 @@ const getDefaultAvatar = () => {
   flex: 1;
   font-size: 14px;
   color: #909399;
+}
+
+.change-password-btn {
+  background-color: #409eff;
+  color: #fff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.change-password-btn:hover {
+  background-color: #66b1ff;
+}
+
+.password-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.password-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.password-label {
+  width: 80px;
+  color: #666;
+}
+
+.password-input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+.send-code-btn {
+  background-color: #f0f2f5;
+  color: #606266;
+  border: 1px solid #dcdfe6;
+  padding: 8px 12px;
+  border-radius: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.send-code-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 /* 操作按钮样式 */

@@ -188,13 +188,13 @@ const handleLogin = async () => {
       password: loginForm.password
     }
     console.log('登录请求参数:', loginParams)
-    
+
     const response = await login(loginParams)
     console.log('登录响应:', response)
 
     // 登录成功
     console.log('登录成功')
-    
+
     // 检查响应格式是否正确
     if (response && response.code === '200' && response.data) {
       // 先清除之前的用户信息
@@ -204,7 +204,7 @@ const handleLogin = async () => {
       // 存储token
       userStore.setToken(response.data)
       console.log('用户信息已保存到Pinia:', response.data)
-      
+
     }
 
     // 跳转到首页或之前的页面
@@ -227,16 +227,16 @@ const handleSendCode = async () => {
     errors.registerEmail = '请输入有效的邮箱地址'
     return
   }
-  
+
   // 清除邮箱错误
   errors.registerEmail = ''
-  
+
   isSendingCode.value = true
-  
+
   try {
     const response = await sendCodeToEmail({ email: registerForm.email })
     console.log('发送验证码响应:', response)
-    
+
     if (response && response.code === '200') {
       // 开始倒计时
       countdown.value = 180 // 3分钟 = 180秒
@@ -258,7 +258,7 @@ const startCountdown = () => {
   if (timer) {
     clearInterval(timer)
   }
-  
+
   timer = setInterval(() => {
     if (countdown.value > 0) {
       countdown.value--
@@ -275,9 +275,9 @@ const handleVerifyCode = async () => {
   if (!validateRegisterForm()) {
     return
   }
-  
+
   isSubmitting.value = true
-  
+
   try {
     // 调用验证码验证接口
     const verifyParams = {
@@ -285,10 +285,10 @@ const handleVerifyCode = async () => {
       code: registerForm.code
     }
     console.log('验证验证码请求参数:', verifyParams)
-    
+
     const verifyResponse = await verifyCode(verifyParams)
     console.log('验证验证码响应:', verifyResponse)
-    
+
     // 验证成功
     if (verifyResponse && verifyResponse.code === '200') {
       // 调用注册接口
@@ -298,20 +298,20 @@ const handleVerifyCode = async () => {
         email: registerForm.email
       }
       console.log('注册请求参数:', registerParams)
-      
+
       const registerResponse = await register(registerParams)
       console.log('注册响应:', registerResponse)
-      
+
       if (registerResponse && registerResponse.code === '200') {
         // 注册成功
         console.log('注册成功')
-        
+
         // 提示注册成功
         alert('注册成功，请登录')
-        
+
         // 切换到登录页
         switchTab('login')
-        
+
         // 填充用户名
         loginForm.username = registerForm.username
       } else {
@@ -494,7 +494,7 @@ onUnmounted(() => {
             {{ errors.registerConfirmPassword }}
           </div>
         </div>
-        
+
         <!-- 邮箱 -->
         <div class="form-group">
           <div class="input-wrapper">
@@ -513,7 +513,7 @@ onUnmounted(() => {
             {{ errors.registerEmail }}
           </div>
         </div>
-        
+
         <!-- 验证码 -->
         <div class="form-group">
           <div class="input-wrapper verification">
@@ -528,8 +528,8 @@ onUnmounted(() => {
               class="form-input"
               :class="{ error: errors.registerCode }"
             />
-            <button 
-              type="button" 
+            <button
+              type="button"
               class="send-code-btn"
               :disabled="countdown > 0 || isSendingCode"
               @click="handleSendCode"
@@ -541,7 +541,7 @@ onUnmounted(() => {
             {{ errors.registerCode }}
           </div>
         </div>
-        
+
 
 
         <!-- 注册按钮 -->

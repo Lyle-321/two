@@ -1,4 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useUserStore } from '@/stores/modules/user.js'
+import { ElMessage } from 'element-plus'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -22,6 +24,7 @@ const router = createRouter({
           path: '/message',
           name: 'message',
           component: () => import('@/views/front/OnlineMessage.vue'),
+          meta: { requiresAuth: true },
         },
         {
           path: '/food-details',
@@ -47,6 +50,12 @@ const router = createRouter({
           path: '/my-collection',
           name: 'my-collection',
           component: () => import('@/views/front/UserCollect.vue'),
+          meta: { requiresAuth: true },
+        },
+        {
+          path: '/my-profile',
+          name: 'my-profile',
+          component: () => import('@/views/front/UserProfile.vue'),
         },
       ],
     },
@@ -113,9 +122,31 @@ const router = createRouter({
           name: 'MessageManagement',
           component: () => import('@/views/admin/MessageManagement.vue'),
         },
+        {
+          path: '/AdminAdmin',
+          name: 'AdminAdmin',
+          component: () => import('@/views/admin/AdminAdmin.vue'),
+        }
       ],
     },
   ],
+})
+
+router.beforeEach((to, from, next) => {
+  const userStore = useUserStore()
+  const rawToken = userStore.getToken() || localStorage.getItem('token')
+  const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+  const authed = token !== '' && token !== 'undefined' && token !== 'null'
+  if (to.matched.some(record => record.meta && record.meta.requiresAuth)) {
+    if (!authed) {
+      ElMessage({ message: '请先登录', type: 'warning' })
+      next({ name: 'userlogin', query: { redirect: to.fullPath } })
+    } else {
+      next()
+    }
+  } else {
+    next()
+  }
 })
 
 export default router

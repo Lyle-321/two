@@ -225,7 +225,7 @@ const handleEditClick = (row) => {
       <div class="filter-container">
         <!-- 筛选内容区域 -->
         <div class="filter-content">
-          <el-select v-model="filterValue" placeholder="产品分类" style="width: 240px">
+          <el-select v-model="filterValue" placeholder="产品分类" style="width: 12.5vw">
             <el-option label="全部产品" value="" />
             <el-option v-for="category in displayClassification" :key="category.id" :label="category.name" :value="category.id" />
           </el-select>
@@ -236,7 +236,7 @@ const handleEditClick = (row) => {
           <el-input
             v-model="searchKeyword"
             placeholder="请输入查询产品名字"
-            style="width: 200px"
+            style="width: 10.417vw"
             clearable
             @keyup.enter="handleFilterSearch"
           />
@@ -247,13 +247,13 @@ const handleEditClick = (row) => {
       </div>
     </div>
     <!-- 产品列表将在这里显示 -->
-    <div class="product-list" style="padding: 10px">
+    <div class="product-list" style="padding: 0.521vw">
       <!-- 产品列表将在这里显示 -->
       <el-table :data="productData.records" border style="width: 100%" fit>
         <el-table-column prop="name" label="产品名字" min-width="120" />
         <el-table-column prop="image" label="产品图片" min-width="100" align="center">
           <template #default="{ row }">
-            <img v-if="row.image" :src="row.image" style="width: 80px; height: 80px; object-fit: cover; border-radius: 4px;" />
+            <img v-if="row.image" :src="row.image" style="width: 4.167vw; height: 4.167vw; object-fit: cover; border-radius: 0.208vw;" />
             <span v-else>暂无图片</span>
           </template>
         </el-table-column>
@@ -285,43 +285,43 @@ const handleEditClick = (row) => {
 
 <style scoped>
 .brand-products-container {
-  padding: 20px;
+  padding: 1.042vw;
 }
 
 h2 {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
   color: #333;
 }
 
 .content-area {
   background: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  padding: 1.042vw;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.208vw rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.042vw;
 }
 
 /* 筛选组件样式 */
 .filter-container {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
+  gap: 0.833vw;
+  padding: 0.833vw;
   background-color: #f5f7fa;
-  border-radius: 8px;
-  margin-bottom: 16px;
+  border-radius: 0.417vw;
+  margin-bottom: 0.833vw;
   flex-wrap: wrap;
 }
 
 .filter-content {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 0.833vw;
 }
 
 .filter-actions {
   display: flex;
-  gap: 8px;
+  gap: 0.417vw;
 }
 
 /* 响应式样式 */
@@ -343,9 +343,9 @@ h2 {
   width: 100%;
   overflow-x: auto;
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  padding: 1px;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.208vw rgba(0, 0, 0, 0.1);
+  padding: 0.052vw;
   box-sizing: border-box;
   display: block;
 }
@@ -369,10 +369,10 @@ h2 {
 /* 增加表格行高 */
 .product-list :deep(.el-table__header th),
 .product-list :deep(.el-table__body td) {
-  padding-top: 16px !important;
-  padding-bottom: 16px !important;
-  height: 60px !important;
-  min-height: 60px !important;
+  padding-top: 0.833vw !important;
+  padding-bottom: 0.833vw !important;
+  height: 3.125vw !important;
+  min-height: 3.125vw !important;
 }
 
 /* 操作列按钮居中 */
@@ -392,15 +392,15 @@ h2 {
 @media (max-width: 1200px) {
   .product-list :deep(.el-table__header th),
   .product-list :deep(.el-table__body td) {
-    font-size: 14px;
-    padding-left: 8px !important;
-    padding-right: 8px !important;
+    font-size: 0.729vw;
+    padding-left: 0.417vw !important;
+    padding-right: 0.417vw !important;
   }
 }
 
 @media (max-width: 768px) {
   .brand-products-container {
-    padding: 10px;
+    padding: 0.521vw;
   }
 
   .product-list {
@@ -412,16 +412,16 @@ h2 {
   /* 移动设备上优化表格显示 */
   .product-list :deep(.el-table__header th),
   .product-list :deep(.el-table__body td) {
-    font-size: 12px;
-    padding-left: 4px !important;
-    padding-right: 4px !important;
-    height: 50px !important;
-    min-height: 50px !important;
+    font-size: 0.625vw;
+    padding-left: 0.208vw !important;
+    padding-right: 0.208vw !important;
+    height: 2.604vw !important;
+    min-height: 2.604vw !important;
   }
   
   .product-list :deep(.el-button) {
-    padding: 6px 12px;
-    font-size: 12px;
+    padding: 0.313vw 0.625vw;
+    font-size: 0.625vw;
   }
 }
 </style>

@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { useUserStore } from '@/stores/modules/user'
-import { getUserFavoriteList } from '@/api/User.js'
-// import { useRouter } from 'vue-router'
+import { getUserFavoriteList, cancelUserFavoriteProduct } from '@/api/User.js'
+import { useRouter } from 'vue-router'
 
 
 const userStore = useUserStore()
@@ -23,17 +24,17 @@ const fetchCollections = async () => {
     error.value = '用户未登录'
     return
   }
-  
+
   loading.value = true
   error.value = ''
-  
+
   try {
     const response = await getUserFavoriteList({
       current: currentPage.value,
       size: pageSize.value,
       userId: userlist.value.id
     })
-    
+
     if (response.code === '200' && response.data) {
       allCollections.value = response.data.records || []
       total.value = response.data.total || 0
@@ -51,11 +52,9 @@ const fetchCollections = async () => {
 
 // 添加组件挂载时的逻辑
   onMounted(() => {
-    // 获取用户信息
+    window.scrollTo(0, 0)
     userlist.value = userStore.user || {}
     console.log('用户信息:', userlist.value)
-    
-    // 获取收藏列表
     fetchCollections()
   })
 
@@ -68,22 +67,30 @@ const fetchCollections = async () => {
     return allCollections.value
   })
 
-  // const router = useRouter()
+const router = useRouter()
 
   // 静态移除收藏功能（仅UI反馈）
-  const removeCollection = (id) => {
-    allCollections.value = allCollections.value.filter(item => item.id !== id)
-    // 如果当前页没有数据了，回到上一页
-    if (collections.value.length === 0 && currentPage.value > 1) {
-      currentPage.value--
-      fetchCollections() // 重新获取数据
+  const removeCollection = async (productId) => {
+    if (!productId) return
+    const uid = userlist.value?.id
+    if (!uid) return
+    const res = await cancelUserFavoriteProduct({ userId: uid, productId })
+    if (res && res.code === '200') {
+      allCollections.value = allCollections.value.filter(item => item.productId !== productId)
+      ElMessage.success('已取消收藏')
+      if (collections.value.length === 0 && currentPage.value > 1) {
+        currentPage.value--
+        await fetchCollections()
+      }
+    } else {
+      ElMessage.error(res?.msg || '取消收藏失败')
     }
   }
 
   // 导航到产品详情
   const navigateToDetail = (brand, productId) => {
-    // 模拟导航，实际项目中使用真实路由
-    console.log('Navigate to:', { brand, productId })
+    if (!productId) return
+    router.push({ name: 'food-details', query: { productId } })
   }
 
   // 处理页码变化 - 重新获取数据
@@ -91,18 +98,18 @@ const fetchCollections = async () => {
     currentPage.value = val
     await fetchCollections()
   }
-  
+
   // 日期格式化函数
   const formatDate = (dateString) => {
     if (!dateString) return '未知时间'
-    
+
     const date = new Date(dateString)
     if (isNaN(date.getTime())) return '未知时间'
-    
+
     const year = date.getFullYear()
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
-    
+
     return `${year}-${month}-${day}`
   }
 </script>
@@ -125,16 +132,16 @@ const fetchCollections = async () => {
         <div class="user-info">
           <div class="user-details">
             <div class="user-avatar-container">
-              <img 
-                :src="userlist.avatar || '/src/assets/default/默认头像.svg'" 
-                :alt="userlist.nickname || '用户头像'" 
-                class="user-avatar" 
+              <img
+                :src="userlist.avatar || '/src/assets/default/默认头像.svg'"
+                :alt="userlist.nickname || '用户头像'"
+                class="user-avatar"
                 @error="$event.target.src = '/src/assets/default/默认头像.svg'"
               />
             </div>
             <div class="user-text-container">
               <h1 class="user-name">{{ userlist.nickname || '用户' }}</h1>
-              <p class="user-collection-count">共收藏 {{ collections.length }} 件商品</p>
+              <p class="user-collection-count">共收藏 {{ collections.length }} 件产品</p>
             </div>
           </div>
         </div>
@@ -151,7 +158,7 @@ const fetchCollections = async () => {
             <div class="loading-spinner"></div>
             <p>正在加载收藏列表...</p>
           </div>
-          
+
           <!-- 错误状态 -->
           <div v-else-if="error" class="error-message">
             <p>{{ error }}</p>
@@ -160,7 +167,7 @@ const fetchCollections = async () => {
               <button v-if="error.includes('未登录')" class="login-btn" @click="$router.push('/login')">去登录</button>
             </div>
           </div>
-          
+
           <!-- 空状态 -->
         <div v-else-if="collections.length === 0" class="empty-state">
           <div class="empty-icon">
@@ -170,18 +177,18 @@ const fetchCollections = async () => {
           </div>
           <h3 class="empty-title">暂无收藏商品</h3>
           <p class="empty-description">您还没有收藏任何商品，去商城逛逛吧~</p>
-          <router-link :to="{ name: 'home' }" class="go-shopping-btn">去逛逛</router-link>
+          <router-link :to="{ name: 'product' }" class="go-shopping-btn">去逛逛</router-link>
         </div>
-        
+
         <!-- 收藏列表 -->
         <div v-else class="collection-list">
           <div v-for="item in collections" :key="item.id" class="collection-item">
             <!-- 左边图片部分 -->
               <div class="product-image-container">
-                <img 
-                  :src="item.productImage?.trim() || '/src/assets/placeholder.jpg'" 
-                  :alt="item.productName || '商品图片'" 
-                  class="product-image" 
+                <img
+                  :src="item.productImage?.trim() || '/src/assets/placeholder.jpg'"
+                  :alt="item.productName || '商品图片'"
+                  class="product-image"
                   @error="$event.target.src = '/src/assets/placeholder.jpg'"
                 />
               </div>
@@ -194,7 +201,7 @@ const fetchCollections = async () => {
                   <p v-if="!item.productName" class="product-warning">商品信息不完整</p>
                 </div>
                 <div class="action-buttons">
-                  <button 
+                  <button
                     class="view-detail-btn"
                     @click="navigateToDetail('default', item.productId)"
                     :disabled="!item.productId"
@@ -202,9 +209,9 @@ const fetchCollections = async () => {
                   >
                     {{ item.productId ? '详情' : '无法查看' }}
                   </button>
-                  <button 
+                  <button
                     class="remove-collection-btn"
-                    @click="removeCollection(item.id)"
+                    @click="removeCollection(item.productId)"
                   >
                     取消收藏
                   </button>
@@ -256,7 +263,7 @@ const fetchCollections = async () => {
     font-size: 12px;
     margin-bottom: 15px;
   }
-  
+
   .breadcrumb-separator {
     margin: 0 5px;
   }
@@ -279,39 +286,39 @@ const fetchCollections = async () => {
   .user-collect-container {
     padding: 10px;
   }
-  
+
   .collection-content-section {
     padding: 15px;
     border-radius: 6px;
   }
-  
+
   /* 加载状态 */
   .loading-container {
     padding: 40px 15px;
   }
-  
+
   .loading-spinner {
     width: 30px;
     height: 30px;
     margin-bottom: 15px;
   }
-  
+
   /* 错误状态 */
   .error-message {
     padding: 40px 15px;
     margin: 15px 0;
   }
-  
+
   .error-actions {
     margin-top: 15px;
     gap: 10px;
   }
-  
+
   .retry-btn, .login-btn {
     padding: 8px 16px;
     font-size: 12px;
   }
-  
+
   /* 标题样式 */
   .collection-title {
     font-size: 20px;
@@ -387,57 +394,57 @@ const fetchCollections = async () => {
       grid-template-columns: repeat(2, 1fr);
       gap: 12px;
     }
-    
+
     .collection-item {
       min-height: 160px;
       max-height: none;
       flex-direction: column;
       padding: 8px;
     }
-    
+
     .product-image-container {
       width: 100%;
       height: 80px;
       margin-bottom: 6px;
       padding-bottom: 0;
     }
-    
+
     .product-image {
       width: 100%;
       height: 100%;
       object-fit: cover;
     }
-    
+
     .product-info-container {
       padding: 4px;
       min-height: 60px;
       width: 100%;
     }
-    
+
     .product-name {
       font-size: 11px;
       margin-bottom: 4px;
       line-height: 1.2;
     }
-    
+
     .product-meta {
       margin-bottom: 4px;
     }
-    
+
     .collection-date {
       font-size: 9px;
     }
-    
+
     .product-warning {
       font-size: 8px;
     }
-    
+
     .action-buttons {
       gap: 3px;
       padding-top: 4px;
       margin-top: 0;
     }
-    
+
     .view-detail-btn, .remove-collection-btn {
       padding: 2px 4px;
       font-size: 9px;
@@ -484,16 +491,16 @@ const fetchCollections = async () => {
       font-size: 13px;
       margin-bottom: 4px;
     }
-    
+
     .product-meta {
       margin-bottom: 6px;
     }
-    
+
     .collection-date {
       font-size: 10px;
       margin-bottom: 4px;
     }
-    
+
     .product-warning {
       font-size: 10px;
       padding: 1px 4px;
@@ -552,7 +559,7 @@ const fetchCollections = async () => {
     .action-buttons {
       gap: 4px;
     }
-    
+
     .view-detail-btn, .remove-collection-btn {
       padding: 3px 6px;
       font-size: 10px;
@@ -702,22 +709,22 @@ const fetchCollections = async () => {
       padding: 20px 15px;
       margin-bottom: 15px;
     }
-    
+
     .user-info {
       flex-direction: column;
     }
-    
+
     .user-details {
       flex-direction: column;
       text-align: center;
       gap: 10px;
     }
-    
+
     .user-name {
       font-size: 20px;
       margin-bottom: 0;
     }
-    
+
     .user-collection-count {
       font-size: 14px;
     }
@@ -773,26 +780,26 @@ const fetchCollections = async () => {
     padding: 80px 15px;
     margin-top: 15px;
   }
-  
+
   .empty-icon svg {
     width: 60px;
     height: 60px;
   }
-  
+
   .empty-icon {
     margin-bottom: 16px;
   }
-  
+
   .empty-title {
     font-size: 14px;
     margin-bottom: 6px;
   }
-  
+
   .empty-description {
     font-size: 12px;
     margin-bottom: 16px;
   }
-  
+
   .go-shopping-btn {
     padding: 6px 16px;
     font-size: 12px;

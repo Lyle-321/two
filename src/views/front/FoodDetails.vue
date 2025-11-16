@@ -1,12 +1,20 @@
 <script setup>
-import { ref, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, onMounted, nextTick } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/modules/user.js'
+import { ElDialog } from 'element-plus'
 import { getProductAttributesById } from '@/api/Product'
 import { checkUserFavorite, addUserFavoriteProduct, cancelUserFavoriteProduct } from '@/api/User'
 
 // 产品详情数据
 const productDetail = ref({})
 const route = useRoute()
+const router = useRouter()
+const userStore = useUserStore()
+const loginDialogVisible = ref(false)
+const confirmLogin = () => {
+  router.push({ name: 'userlogin', query: { redirect: router.currentRoute.value.fullPath } })
+}
 
 // 进页面发送请求
 onMounted(async () => {
@@ -14,7 +22,8 @@ onMounted(async () => {
   const productId = route.query.productId
   const response = await getProductAttributesById(productId)
   productDetail.value = response.data
-  
+  await nextTick()
+  // applyRichTextMediaStyles()
   // 检查收藏状态
   await checkFavoriteStatus()
 })
@@ -26,18 +35,19 @@ const checkFavoriteStatus = async () => {
     const userInfo = JSON.parse(localStorage.getItem('user')) || {}
     const userId = userInfo.user?.id
     const productId = route.query.productId
-    
+
     if (!userId || !productId) {
       console.log('用户未登录或产品ID不存在')
       return
     }
-    
+
     // 调用接口检查收藏状态
     const response = await checkUserFavorite({
       userId: userId,
       productId: productId
     })
-    
+    console.log(response)
+
     if (response.code === '200') {
       // 根据返回的data值(true/false)设置收藏状态
       isFavorite.value = response.data
@@ -51,18 +61,17 @@ const isFavorite = ref(false)
 
 // 切换收藏状态
 const toggleFavorite = async () => {
-  // 从本地存储获取用户信息和token
   const userInfo = JSON.parse(localStorage.getItem('user')) || {}
   const userId = userInfo.user?.id
-  const token = userInfo.token
+  const rawToken = userStore.getToken() || localStorage.getItem('token') || userInfo.token
+  const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+  const authed = token !== '' && token !== 'undefined' && token !== 'null' && !!userId
   const productId = route.query.productId
-  
-  // 检查是否登录（有token）
-  if (!token || !userId) {
-    alert('请先登录后再收藏商品')
+  if (!authed) {
+    loginDialogVisible.value = true
     return
   }
-  
+
   try {
     if (!isFavorite.value) {
       // 添加收藏
@@ -70,7 +79,7 @@ const toggleFavorite = async () => {
         userId: userId,
         productId: productId
       })
-      
+
       if (response.code === '200') {
         isFavorite.value = true
       } else {
@@ -82,7 +91,7 @@ const toggleFavorite = async () => {
         userId: userId,
         productId: productId
       })
-      
+
       if (response.code === '200') {
         isFavorite.value = false
       } else {
@@ -121,7 +130,7 @@ const toggleFavorite = async () => {
         <h2 class="section-title">产品详情</h2>
         <div class="detail-content">
           <!-- 这里将显示从后台获取的HTML内容 -->
-          <div class="rich-text" v-html="productDetail.content || ''"></div>
+          <div class="rich-text" ref="richTextRef" v-html="productDetail.content || ''"></div>
         </div>
       </div>
 
@@ -171,6 +180,13 @@ const toggleFavorite = async () => {
       </div>
     </div>
   </div>
+  <el-dialog v-model="loginDialogVisible" title="提示" width="360px">
+    <span>请先登录</span>
+    <template #footer>
+      <el-button @click="loginDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="confirmLogin">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 <style scoped>
 /* 面包屑导航样式 */
@@ -234,6 +250,27 @@ const toggleFavorite = async () => {
 .rich-text {
   color: #666;
   line-height: 1.8;
+}
+
+.rich-text :deep(img) {
+  max-width: 100% !important;
+  height: auto !important;
+  display: block;
+  margin: 0.5rem auto;
+  object-fit: contain;
+}
+
+.rich-text :deep(iframe),
+.rich-text :deep(video) {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.rich-text :deep(table) {
+  width: 100% !important;
+  display: block;
+  overflow-x: auto;
 }
 
 .rich-text h3 {
@@ -321,13 +358,20 @@ const toggleFavorite = async () => {
 /* 响应式设计中调整属性盒子布局 */
 @media (max-width: 768px) {
   .attribute-box {
-    flex-direction: column;
+    flex-direction: row;
+    align-items: flex-start;
   }
 
   .attribute-name {
+    flex: 0 0 40%;
+    margin-bottom: 0;
+    padding-right: 8px;
+    word-break: break-word;
+  }
+
+  .attribute-value {
     flex: 1;
-    margin-bottom: 5px;
-    padding-right: 0;
+    word-break: break-word;
   }
 }
 
@@ -351,8 +395,9 @@ const toggleFavorite = async () => {
   }
 
   .attribute-half {
-    min-width: 100%;
-    padding: 12px 16px;
+    flex: 0 0 calc(50% - 8px);
+    min-width: calc(50% - 8px);
+    padding: 12px 12px;
   }
 
   .breadcrumb-nav {
@@ -368,6 +413,10 @@ const toggleFavorite = async () => {
 
   .rich-text h4 {
     font-size: 15px;
+  }
+
+  .rich-text :deep(img) {
+    width: 100% !important;
   }
 }
 
@@ -385,6 +434,11 @@ const toggleFavorite = async () => {
   .attribute-name,
   .attribute-value {
     font-size: 13px;
+  }
+
+  .attribute-half {
+    flex: 1 0 100%;
+    min-width: 100%;
   }
 }
 
@@ -516,3 +570,28 @@ const toggleFavorite = async () => {
   }
 }
 </style>
+const richTextRef = ref(null)
+const applyRichTextMediaStyles = () => {
+  const root = richTextRef.value
+  if (!root) return
+  const imgs = root.querySelectorAll('img')
+  imgs.forEach((img) => {
+    img.removeAttribute('width')
+    img.removeAttribute('height')
+    img.style.setProperty('max-width', '100%', 'important')
+    img.style.setProperty('width', '100%', 'important')
+    img.style.setProperty('height', 'auto', 'important')
+    img.style.display = 'block'
+  })
+  const tables = root.querySelectorAll('table')
+  tables.forEach((table) => {
+    table.style.setProperty('width', '100%', 'important')
+    table.style.display = 'block'
+    table.style.overflowX = 'auto'
+  })
+  const media = root.querySelectorAll('video, iframe')
+  media.forEach((el) => {
+    el.style.setProperty('width', '100%', 'important')
+    el.style.setProperty('height', 'auto', 'important')
+  })
+}

@@ -19,6 +19,17 @@ export const login = (data, options = {}) => {
   })
 }
 
+// 用户修改密码接口
+export const updatePassword = (data) => {
+  return request({
+    url: '/user/updatePassword',
+    method: 'put',
+    data: data
+  })
+}
+
+
+
 // 通过id获取用户信息
 export const getUserById = (id) => {
   return request({
@@ -35,6 +46,13 @@ export const updateUserById = (data) => {
   })
 }
 
+// 通过id删除用户
+export const deleteUserById = (id) => {
+  return request({
+    url: `/user/delete/${id}`,
+    method: 'delete'
+  })
+}
 
 
 // 发送验证码到邮箱请求
@@ -117,5 +135,24 @@ export const cancelUserFavoriteProduct = (params) => {
     url: '/userFavorite/cancel',
     method: 'delete',
     params: params
+  })
+}
+
+
+
+// 添加管理员
+export const createAdmin = (data) => {
+  return request({
+    url: '/user/createAdmin',
+    method: 'post',
+    data: data
+  })
+}
+
+//删除管理员
+export const deleteAdminById = (id) => {
+  return request({
+    url: `/user/delete/${id}`,
+    method: 'delete'
   })
 }

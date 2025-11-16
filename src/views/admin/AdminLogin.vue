@@ -3,8 +3,10 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { login } from '@/api/User.js'
+import { useUserStore } from '@/stores/modules/user.js'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 // 登录表单数据
 const loginForm = reactive({
@@ -63,13 +65,9 @@ const handleLogin = async () => {
       }
     })
     
-    // 登录成功处理
     ElMessage.success('登录成功')
-    
-    // 存储token
-    localStorage.setItem('token', response.data.token)
-    
-    // 跳转到管理后台首页
+    userStore.setUser(response.data)
+    userStore.setToken(response.data)
     router.push('/AdminHome')
   } catch (error) {
     ElMessage.error(error.response?.data?.message || '登录失败，请检查账号密码')
@@ -147,12 +145,12 @@ const handleLogin = async () => {
 /* 登录容器 */
 .login-container {
   display: flex;
-  width: 850px;
+  width: 44.271vw;
   max-width: 90%;
-  height: 500px;
+  height: 26.042vw;
   background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  border-radius: 0.625vw;
+  box-shadow: 0 1.042vw 2.083vw rgba(0, 0, 0, 0.15);
   overflow: hidden;
 }
 
@@ -165,18 +163,18 @@ const handleLogin = async () => {
   align-items: center;
   justify-content: center;
   color: white;
-  padding: 0 40px;
+  padding: 0 2.083vw;
 }
 
 .brand-title {
-  font-size: 32px;
+  font-size: 1.667vw;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 0.521vw;
   text-align: center;
 }
 
 .brand-subtitle {
-  font-size: 18px;
+  font-size: 0.938vw;
   opacity: 0.9;
   text-align: center;
   line-height: 1.4;
@@ -187,23 +185,23 @@ const handleLogin = async () => {
   width: 60%;
   display: flex;
   flex-direction: column;
-  padding: 50px;
+  padding: 2.604vw;
 }
 
 /* 表单头部 */
 .login-form-header {
-  margin-bottom: 30px;
+  margin-bottom: 1.563vw;
 }
 
 .login-title {
-  font-size: 24px;
+  font-size: 1.25vw;
   font-weight: 600;
   color: #333;
-  margin-bottom: 8px;
+  margin-bottom: 0.417vw;
 }
 
 .login-subtitle {
-  font-size: 14px;
+  font-size: 0.729vw;
   color: #666;
 }
 
@@ -215,15 +213,15 @@ const handleLogin = async () => {
 }
 
 .form-group {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
 
 .form-label {
   display: block;
-  font-size: 14px;
+  font-size: 0.729vw;
   font-weight: 500;
   color: #333;
-  margin-bottom: 8px;
+  margin-bottom: 0.417vw;
 }
 
 .input-wrapper {
@@ -235,7 +233,7 @@ const handleLogin = async () => {
 
 .input-icon {
   position: absolute;
-  left: 15px;
+  left: 0.781vw;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -244,18 +242,18 @@ const handleLogin = async () => {
 }
 
 .input-icon img {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.042vw;
+  height: 1.042vw;
   display: block;
 }
 
 .form-input {
   width: 100%;
-  height: 45px;
-  padding: 0 15px 0 45px;
+  height: 2.344vw;
+  padding: 0 0.781vw 0 2.344vw;
   border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 14px;
+  border-radius: 0.313vw;
+  font-size: 0.729vw;
   color: #333;
   background-color: #fafafa;
   transition: all 0.3s ease;
@@ -266,7 +264,7 @@ const handleLogin = async () => {
   outline: none;
   border-color: #667eea;
   background-color: white;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  box-shadow: 0 0 0 0.156vw rgba(102, 126, 234, 0.1);
 }
 
 .form-input.error {
@@ -282,8 +280,8 @@ const handleLogin = async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 30px;
-  font-size: 13px;
+  margin-bottom: 1.563vw;
+  font-size: 0.677vw;
 }
 
 .remember-me {
@@ -293,9 +291,9 @@ const handleLogin = async () => {
 }
 
 .checkbox {
-  width: 16px;
-  height: 16px;
-  margin-right: 6px;
+  width: 0.833vw;
+  height: 0.833vw;
+  margin-right: 0.313vw;
   cursor: pointer;
 }
 
@@ -318,21 +316,21 @@ const handleLogin = async () => {
 /* 登录按钮 */
 .login-button {
   width: 100%;
-  height: 45px;
+  height: 2.344vw;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   border: none;
-  border-radius: 6px;
-  font-size: 16px;
+  border-radius: 0.313vw;
+  font-size: 0.833vw;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.3s ease;
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
 
 .login-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(102, 126, 234, 0.4);
+  transform: translateY(-0.104vw);
+  box-shadow: 0 0.313vw 0.833vw rgba(102, 126, 234, 0.4);
 }
 
 .login-button:active {
@@ -346,7 +344,7 @@ const handleLogin = async () => {
 }
 
 .copyright {
-  font-size: 12px;
+  font-size: 0.625vw;
   color: #999;
 }
 
@@ -360,27 +358,27 @@ const handleLogin = async () => {
 
   .login-brand {
     width: 100%;
-    padding: 40px 20px;
+    padding: 2.083vw 1.042vw;
     text-align: center;
   }
 
   .login-form-wrapper {
     width: 100%;
-    padding: 30px 20px;
+    padding: 1.563vw 1.042vw;
   }
 
   .brand-title {
-    font-size: 28px;
+    font-size: 1.458vw;
   }
 
   .brand-subtitle {
-    font-size: 16px;
+    font-size: 0.833vw;
   }
 
   .form-options {
     flex-direction: column;
     align-items: flex-start;
-    gap: 10px;
+    gap: 0.521vw;
   }
 }
 
@@ -388,7 +386,7 @@ const handleLogin = async () => {
 @keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(1.042vw);
   }
   to {
     opacity: 1;

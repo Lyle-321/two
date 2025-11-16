@@ -1,6 +1,7 @@
 <script setup>
 import { ref, reactive} from 'vue'
-import { getAllAdvertisements } from '@/api/Advertisement'
+import { ElMessage } from 'element-plus'
+import { getAllAdvertisements, deleteFile } from '@/api/Advertisement'
 import DialogCom from '@/views/admin/components/DialogCom.vue'
 // 文件输入ref
 
@@ -18,6 +19,8 @@ const remind = ref()
 
 // 资讯中心数据
 const news = ref([])
+// 首页动态资讯轮播图数据
+const homeNewsBanners = ref([])
 
 // 获取所有广告数据
 const getall = async () => {
@@ -41,6 +44,8 @@ const getall = async () => {
   //筛选资讯中心
   news.value = res.data.filter(item => item.position === '资讯页')
   console.log('资讯页',news.value)
+  // 筛选首页动态资讯轮播图
+  homeNewsBanners.value = res.data.filter(item => item.position === '首页咨询')
 }
 
 
@@ -54,12 +59,33 @@ const openEditDialog = (row) => {
   dialogComRef.value.openDialog(row)
 }
 
+const handleRefreshAfterUpdate = async () => {
+  await getall()
+  setTimeout(() => {
+    window.location.reload()
+  }, 100)
+}
+
+const handleDelete = async (row) => {
+  if (!row || !row.imageUrl) return
+  let fileName = row.imageUrl.split('/').pop() || ''
+  fileName = fileName.split('?')[0].split('#')[0]
+  if (!fileName) return
+  const res = await deleteFile(fileName)
+  if (res && res.code === '200') {
+    ElMessage.success('图片已删除')
+    await getall()
+  } else {
+    ElMessage.error(res?.msg || '删除失败')
+  }
+}
+
 </script>
 
 <template>
   <div class="announcement-management">
     <h2>广告管理</h2>
-    <DialogCom ref="dialogComRef" @refresh-data="getall" />
+    <DialogCom ref="dialogComRef" @refresh-data="handleRefreshAfterUpdate" />
     <!-- 合并到一个卡片中 -->
     <div class="section combined-section">
       <!-- 首页轮播图部分 -->
@@ -86,6 +112,27 @@ const openEditDialog = (row) => {
                   <el-button size="small" type="danger" @click="handleDelete(banner)"
                     >删除</el-button
                   >
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 首页动态资讯轮播图部分 -->
+      <div class="section-part home-news-banner-part">
+        <h3>首页动态资讯轮播图</h3>
+        <div class="banner-container">
+          <div class="banner-grid">
+            <div v-for="item in homeNewsBanners.slice(0,3)" :key="item.id" class="banner-item">
+              <div class="banner-image-wrapper">
+                <img :src="item.imageUrl" class="banner-image" />
+              </div>
+              <div class="banner-info">
+                <span class="banner-index">资讯图{{ item.id }}</span>
+                <div class="banner-actions">
+                  <el-button size="small" type="primary" @click="openEditDialog(item)">编辑</el-button>
+                  <el-button size="small" type="danger" @click="handleDelete(item)">删除</el-button>
                 </div>
               </div>
             </div>
@@ -120,7 +167,7 @@ const openEditDialog = (row) => {
                 <el-button
                   size="small"
                   type="danger"
-                  @click="handleDelete()"
+                  @click="handleDelete(item)"
                   >删除</el-button
                 >
               </div>
@@ -150,7 +197,7 @@ const openEditDialog = (row) => {
                 <el-button
                   size="small"
                   type="danger"
-                  @click="handleDelete()"
+                  @click="handleDelete(item)"
                   >删除</el-button
                 >
               </div>
@@ -180,7 +227,7 @@ const openEditDialog = (row) => {
                 <el-button
                   size="small"
                   type="danger"
-                  @click="handleDelete()"
+                  @click="handleDelete(item)"
                   >删除</el-button
                 >
               </div>
@@ -202,7 +249,7 @@ const openEditDialog = (row) => {
                 <el-button size="small" type="primary" @click="openEditDialog(item)"
                   >编辑</el-button
                 >
-                <el-button size="small" type="danger" @click="handleDelete(item.id)"
+                <el-button size="small" type="danger" @click="handleDelete(item)"
                   >删除</el-button
                 >
               </div>
@@ -216,24 +263,24 @@ const openEditDialog = (row) => {
 
 <style scoped>
 .announcement-management {
-  padding: 20px;
+  padding: 1.042vw;
   background-color: #f5f7fa;
   min-height: 100vh;
 }
 
 .announcement-management h2 {
-  margin-bottom: 24px;
+  margin-bottom: 1.25vw;
   color: #303133;
-  font-size: 24px;
+  font-size: 1.25vw;
   font-weight: 600;
 }
 
 .section {
-  margin-bottom: 30px;
-  padding: 20px;
+  margin-bottom: 1.563vw;
+  padding: 1.042vw;
   background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
   display: block;
   width: 100%;
 }
@@ -245,8 +292,8 @@ const openEditDialog = (row) => {
 
 /* 每个部分的样式 */
 .section-part {
-  padding: 20px;
-  border-bottom: 1px solid #ebeef5;
+  padding: 1.042vw;
+  border-bottom: 0.052vw solid #ebeef5;
 }
 
 .section-part:last-child {
@@ -254,12 +301,12 @@ const openEditDialog = (row) => {
 }
 
 .section h3 {
-  margin-bottom: 16px;
+  margin-bottom: 0.833vw;
   color: #333;
-  font-size: 18px;
+  font-size: 0.938vw;
   font-weight: 500;
-  border-bottom: 1px solid #ebeef5;
-  padding-bottom: 10px;
+  border-bottom: 0.052vw solid #ebeef5;
+  padding-bottom: 0.521vw;
 }
 
 /* 通用容器样式 */
@@ -312,24 +359,24 @@ const openEditDialog = (row) => {
 .banner-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 20px;
-  margin-bottom: 20px;
+  gap: 1.042vw;
+  margin-bottom: 1.042vw;
 }
 
 .banner-item {
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  border: 0.052vw solid #ebeef5;
+  border-radius: 0.417vw;
   overflow: hidden;
   transition: all 0.3s ease;
 }
 
 .banner-item:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0.208vw 0.625vw rgba(0, 0, 0, 0.15);
 }
 
 .banner-image-wrapper {
-  width: 600px;
-  height: 260px;
+  width: 31.25vw;
+  height: 13.542vw;
   overflow: hidden;
   background-color: #f5f7fa;
   margin: 0 auto;
@@ -342,7 +389,7 @@ const openEditDialog = (row) => {
 }
 
 .banner-info {
-  padding: 12px;
+  padding: 0.625vw;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -350,13 +397,13 @@ const openEditDialog = (row) => {
 }
 
 .banner-index {
-  font-size: 14px;
+  font-size: 0.729vw;
   color: #606266;
 }
 
 .banner-actions {
   display: flex;
-  gap: 8px;
+  gap: 0.417vw;
 }
 
 /* 按钮样式优化 */
@@ -386,11 +433,11 @@ const openEditDialog = (row) => {
 
 /* 编辑对话框样式 */
 .edit-dialog-content {
-  padding: 10px 0;
+  padding: 0.521vw 0;
 }
 
 .edit-form .el-form-item {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
 
 .edit-form .el-input {
@@ -400,8 +447,8 @@ const openEditDialog = (row) => {
 /* 确保内容输入框大小固定 */
 :deep(.el-textarea__inner) {
   resize: none !important;
-  min-height: 120px;
-  max-height: 120px;
+  min-height: 6.25vw;
+  max-height: 6.25vw;
 }
 
 /* 图片上传相关样式 */
@@ -411,11 +458,11 @@ const openEditDialog = (row) => {
 
 .image-preview {
   width: 100%;
-  max-height: 200px;
-  margin-bottom: 10px;
+  max-height: 10.417vw;
+  margin-bottom: 0.521vw;
   border-radius: 4px;
   overflow: hidden;
-  border: 1px solid #ebeef5;
+  border: 0.052vw solid #ebeef5;
 }
 
 .preview-img {
@@ -425,17 +472,17 @@ const openEditDialog = (row) => {
 }
 
 .upload-trigger {
-  margin-bottom: 10px;
+  margin-bottom: 0.521vw;
 }
 
 .image-url-container {
-  margin-top: 10px;
+  margin-top: 0.521vw;
 }
 
 .dialog-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 0.521vw;
 }
 
 .add-banner-btn {
@@ -445,9 +492,9 @@ const openEditDialog = (row) => {
 
 /* 品牌公告样式 */
 .announcement-item {
-  margin-bottom: 20px;
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
+  margin-bottom: 1.042vw;
+  border: 0.052vw solid #ebeef5;
+  border-radius: 0.417vw;
   overflow: hidden;
   background-color: #fff;
 }
@@ -457,30 +504,30 @@ const openEditDialog = (row) => {
 }
 
 .announcement-header {
-  padding: 12px 20px;
+  padding: 0.625vw 1.042vw;
   background-color: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 0.052vw solid #ebeef5;
 }
 
 .announcement-title {
-  font-size: 16px;
+  font-size: 0.833vw;
   font-weight: 500;
   color: #333;
 }
 
 .announcement-content {
-  padding: 20px;
+  padding: 1.042vw;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 1.042vw;
 }
 
 .announcement-image-wrapper {
-  width: 520px;
-  height: 160px;
+  width: 27.083vw;
+  height: 8.333vw;
   overflow: hidden;
   background-color: #f5f7fa;
-  border-radius: 4px;
+  border-radius: 0.208vw;
   margin: 0 auto;
 }
 
@@ -492,8 +539,8 @@ const openEditDialog = (row) => {
 
 .announcement-actions {
   display: flex;
-  gap: 12px;
-  min-width: 140px;
+  gap: 0.625vw;
+  min-width: 7.292vw;
 }
 
 /* 资讯中心样式 */
@@ -505,18 +552,18 @@ const openEditDialog = (row) => {
 }
 
 .news-content {
-  padding: 20px;
+  padding: 1.042vw;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 1.042vw;
 }
 
 .news-image-wrapper {
-  width: 600px;
-  height: 110px;
+  width: 31.25vw;
+  height: 5.729vw;
   overflow: hidden;
   background-color: #f5f7fa;
-  border-radius: 4px;
+  border-radius: 0.208vw;
   margin: 0 auto;
 }
 
@@ -528,7 +575,22 @@ const openEditDialog = (row) => {
 
 .news-actions {
   display: flex;
-  gap: 12px;
-  min-width: 140px;
+  gap: 0.625vw;
+  min-width: 7.292vw;
+}
+
+/* 首页动态资讯轮播图尺寸 */
+.home-news-banner-part .banner-image-wrapper {
+  width: 21.875vw;
+  aspect-ratio: 420 / 400;
+  overflow: hidden;
+  background-color: #f5f7fa;
+  border-radius: 0.208vw;
+  margin: 0 auto;
+}
+.home-news-banner-part .banner-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 </style>

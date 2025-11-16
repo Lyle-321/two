@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { getArticleDetail } from '@/api/Article.js'
 
@@ -10,6 +10,7 @@ const route = useRoute()
 const articleDetail = ref(null)
 const loading = ref(true)
 const error = ref(null)
+const articleContentRef = ref(null)
 
 // 获取文章ID
 const getArticleId = () => {
@@ -28,10 +29,12 @@ const fetchArticleDetail = async () => {
   try {
     loading.value = true
     const response = await getArticleDetail(id)
-    
+
     // 检查响应状态
     if (response.code === '200' && response.data) {
       articleDetail.value = response.data
+      await nextTick()
+      applyRichTextMediaStyles()
     } else {
       error.value = response.msg || '获取文章详情失败'
     }
@@ -45,8 +48,34 @@ const fetchArticleDetail = async () => {
 
 // 组件挂载时获取文章详情
 onMounted(() => {
+  window.scrollTo(0, 0)
   fetchArticleDetail()
 })
+
+const applyRichTextMediaStyles = () => {
+  const root = articleContentRef.value
+  if (!root) return
+  const imgs = root.querySelectorAll('img')
+  imgs.forEach((img) => {
+    img.removeAttribute('width')
+    img.removeAttribute('height')
+    img.style.setProperty('max-width', '100%', 'important')
+    img.style.setProperty('width', '100%', 'important')
+    img.style.setProperty('height', 'auto', 'important')
+    img.style.display = 'block'
+  })
+  const tables = root.querySelectorAll('table')
+  tables.forEach((table) => {
+    table.style.setProperty('width', '100%', 'important')
+    table.style.display = 'block'
+    table.style.overflowX = 'auto'
+  })
+  const media = root.querySelectorAll('video, iframe')
+  media.forEach((el) => {
+    el.style.setProperty('width', '100%', 'important')
+    el.style.setProperty('height', 'auto', 'important')
+  })
+}
 </script>
 
 <template>
@@ -70,8 +99,8 @@ onMounted(() => {
           <span class="view-count">浏览量：{{ articleDetail.viewCount }}</span>
         </div>
       </div>
-      
-      <div class="article-content" v-html="articleDetail.content"></div>
+
+      <div class="article-content" ref="articleContentRef" v-html="articleDetail.content"></div>
     </div>
 
     <!-- 无数据状态 -->
@@ -130,6 +159,27 @@ onMounted(() => {
   font-size: 16px;
   line-height: 1.8;
   color: #606266;
+}
+
+.article-content :deep(img) {
+  max-width: 100% !important;
+  height: auto !important;
+  display: block;
+  margin: 0.5rem auto;
+  object-fit: contain;
+}
+
+.article-content :deep(iframe),
+.article-content :deep(video) {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.article-content :deep(table) {
+  width: 100% !important;
+  display: block;
+  overflow-x: auto;
 }
 
 /* 富文本内容样式 */

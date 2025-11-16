@@ -1,7 +1,9 @@
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { getAllAdvertisements } from '@/api/Advertisement'
 import { getProductList } from '@/api/Product'
+import { getAllArticle } from '@/api/Article'
 
 // 控制标签切换
 const activeTab = ref(0) //默认选中王殿品牌产品
@@ -10,16 +12,21 @@ let autoSwitchTimer = null
 // 资讯轮播相关数据和方法
 const currentInfoSlide = ref(0)
 let infoCarouselTimer = null
+let bootstrapKickTimer = null
 
 // 轮播图相关
 const banners = ref([
   { id: 1, image: '@/assets/fotiaoq.jpg', title: '加载中...', description: '', linkUrl: '' },
 ])
 
+const message = ref([])
+
 // 获取轮播图
 const getbanner = async () => {
   try {
     const res = await getAllAdvertisements()
+    message.value = res.data.filter(item => item.position === '首页咨询')
+    console.log(message.value)
     // 过滤首页轮播图并处理数据格式，特别是清理反引号
     banners.value = res.data
       .filter((item) => item.position === '首页')
@@ -32,6 +39,7 @@ const getbanner = async () => {
   } catch (error) {
     console.error('获取轮播图失败:', error)
   }
+
 }
 
 // 新品上市模块数据
@@ -39,14 +47,14 @@ const getbanner = async () => {
 const newwang = ref([])
 // 百姓粽
 const newbaixin = ref([])
-// 铭记家点心 
+// 铭记家点心
 const newremember = ref([])
 
 // 获取
 const getnewpro =async () => {
   const res = await getProductList()
   // 处理数据，根据brandId字段分类
-  newwang.value = res.data.filter(item => item.brandId === 1).slice(-3)  
+  newwang.value = res.data.filter(item => item.brandId === 1).slice(-3)
   console.log(newwang.value)
   newbaixin.value = res.data.filter(item => item.brandId === 2).slice(-3)
   console.log(newbaixin.value)
@@ -60,12 +68,62 @@ getnewpro()
 
 
 
-// 资讯板块信息
+const selectedTab = ref('news')
+const newsList = ref([])
+const brandList = ref([])
+const seasonalList = ref([])
+const router = useRouter()
 
+const formatDate = (d) => {
+  if (!d) return ''
+  const t = Date.parse(d)
+  if (!isNaN(t)) {
+    const dt = new Date(t)
+    const y = dt.getFullYear()
+    const m = String(dt.getMonth() + 1).padStart(2, '0')
+    const da = String(dt.getDate()).padStart(2, '0')
+    return `${y}-${m}-${da}`
+  }
+  return String(d).slice(0, 10)
+}
 
+const pickTop5 = (arr) => {
+  return [...arr].sort((a, b) => {
+    const ta = Date.parse(a.createdAt)
+    const tb = Date.parse(b.createdAt)
+    if (!isNaN(ta) && !isNaN(tb)) return tb - ta
+    if (!isNaN(ta)) return -1
+    if (!isNaN(tb)) return 1
+    return (b.id || 0) - (a.id || 0)
+  }).slice(0, 5)
+}
 
+const cleanUrl = (u) => (typeof u === 'string' ? u.replace(/`/g, '').trim() : '')
+const fallbackInfoImg = new URL('../../assets/fotiaoq.jpg', import.meta.url).href
 
+const loadArticles = async () => {
+  const res = await getAllArticle()
+  const list = Array.isArray(res?.data) ? res.data : []
+  const published = list.filter(x => Number(x.publishStatus) === 1)
+  newsList.value = pickTop5(published.filter(x => Number(x.categoryId) === 1))
+  brandList.value = pickTop5(published.filter(x => Number(x.categoryId) === 2))
+  seasonalList.value = pickTop5(published.filter(x => Number(x.categoryId) === 3))
+}
 
+const switchInfoTab = (tab) => {
+  selectedTab.value = tab
+}
+
+const openArticle = (item) => {
+  if (!item || !item.id) return
+  router.push({ name: 'article', query: { id: item.id } })
+}
+
+const goToBrand = (index) => {
+  const mapping = ['wangdian', 'baixingzong', 'mingjiadianxin']
+  const brand = mapping[index] || 'wangdian'
+  router.push({ name: 'product', query: { brand } })
+}
 
 // 合并onMounted钩子，避免重复
 onMounted(async () => {
@@ -95,13 +153,28 @@ onMounted(async () => {
   // 开始资讯轮播自动播放
   startInfoCarousel()
 
-  // 添加标签切换事件监听
-  document.querySelectorAll('.info-tab').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const tabId = tab.getAttribute('data-tab')
-      switchInfoTab(tabId)
-    })
-  })
+  await loadArticles()
+
+  // 进入页面5秒后“触发一次下一张”，用于唤醒自动播放
+  bootstrapKickTimer = setTimeout(() => {
+    const carouselElement = document.getElementById('carouselExampleCaptions')
+    if (!carouselElement) return
+    if (window.bootstrap && window.bootstrap.Carousel) {
+      let carousel = window.bootstrap.Carousel.getInstance(carouselElement)
+      if (!carousel) {
+        carousel = new window.bootstrap.Carousel(carouselElement, {
+          interval: 3000,
+          ride: 'carousel',
+          wrap: true,
+        })
+      }
+      carousel.next()
+      carousel.cycle()
+    } else {
+      const nextBtn = carouselElement.querySelector('.carousel-control-next')
+      if (nextBtn) nextBtn.click()
+    }
+  }, 5000)
 
   // 添加轮播控制事件监听
   const prevControl = document.querySelector('.info-carousel-control.prev')
@@ -125,6 +198,10 @@ onUnmounted(() => {
   if (infoCarouselTimer) {
     clearInterval(infoCarouselTimer)
   }
+  if (bootstrapKickTimer) {
+    clearTimeout(bootstrapKickTimer)
+    bootstrapKickTimer = null
+  }
   stopAutoSwitch()
 
   // 清理轮播图实例
@@ -137,30 +214,7 @@ onUnmounted(() => {
   }
 })
 
-// 切换资讯标签
-const switchInfoTab = (tabId) => {
-  // 移除所有标签的active状态
-  document.querySelectorAll('.info-tab').forEach((tab) => {
-    tab.classList.remove('active')
-  })
-
-  // 添加当前标签的active状态
-  const activeTab = document.querySelector(`.info-tab[data-tab="${tabId}"]`)
-  if (activeTab) {
-    activeTab.classList.add('active')
-  }
-
-  // 隐藏所有内容面板
-  document.querySelectorAll('.info-panel').forEach((panel) => {
-    panel.classList.add('hidden')
-  })
-
-  // 显示当前内容面板
-  const activePanel = document.getElementById(`${tabId}-panel`)
-  if (activePanel) {
-    activePanel.classList.remove('hidden')
-  }
-}
+// 保留资讯切换为响应式，模板中处理
 
 // 资讯轮播控制方法
 const prevInfoSlide = () => {
@@ -241,7 +295,6 @@ const handleTabClick = (index) => {
   startAutoSwitch() // 重新开始自动切换（可选：如果希望点击后重新计时）
 }
 </script>
-
 <template>
   <!-- 轮播图 -->
   <div class="banner">
@@ -263,32 +316,34 @@ const handleTabClick = (index) => {
           :aria-label="`Slide ${index + 1}`"
         ></button>
       </div>
-      <div class="carousel-inner">
-        <div
-          v-for="(banner, index) in banners"
-          :key="banner.id"
-          class="carousel-item"
-          :class="{ active: index === 0 }"
-        >
-          <a v-if="banner.linkUrl" :href="banner.linkUrl" target="_blank" class="carousel-link">
-            <img 
-              :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`" 
-              class="d-block w-100" 
-              :alt="banner.title" 
-            />
-          </a>
-          <img 
-            v-else 
-            :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`" 
-            class="d-block w-100" 
-            :alt="banner.title" 
-          />
-          <div class="carousel-caption d-none d-md-block">
-            <h5>{{ banner.title }}</h5>
-            <p>{{ banner.description }}</p>
-          </div>
-        </div>
+  <div class="carousel-inner">
+    <div
+      v-for="(banner, index) in banners"
+      :key="banner.id"
+      class="carousel-item"
+      :class="{ active: index === 0 }"
+    >
+      <a v-if="banner.linkUrl" class="carousel-link" @click.prevent="goToBrand(index)" style="cursor: pointer;">
+        <img
+          :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`"
+          class="d-block w-100"
+          :alt="banner.title"
+        />
+      </a>
+      <img
+        v-else
+        :src="banner.imageUrl || banner.image || `@/assets/fotiaoq.jpg`"
+        class="d-block w-100"
+        :alt="banner.title"
+        @click="goToBrand(index)"
+        style="cursor: pointer;"
+      />
+      <div class="carousel-caption d-none d-md-block">
+        <!-- <h5>{{ banner.title }}</h5> -->
+        <p>{{ banner.description }}</p>
       </div>
+    </div>
+  </div>
       <button
         class="carousel-control-prev"
         type="button"
@@ -334,9 +389,9 @@ const handleTabClick = (index) => {
         <!-- 右侧产品展示 -->
         <div class="show">
           <!-- 王殿品牌产品 -->
-          <div class="item" v-if="activeTab === 0">
+          <div class="item" v-show="activeTab === 0">
             <div class="card" v-for="item in newwang" :key="item.id">
-              <img :src="item.image" alt="王殿品牌佛跳墙" />
+              <img :src="item.image" alt="王殿品牌佛跳墙" loading="lazy" decoding="async" />
               <h3 style="text-align: center;">{{ item.name }}</h3>
               <p>
                 {{ item.description }}
@@ -345,18 +400,18 @@ const handleTabClick = (index) => {
           </div>
 
           <!-- 百姓粽产品 -->
-          <div class="item" v-else-if="activeTab === 1">
+          <div class="item" v-show="activeTab === 1">
             <div class="card" v-for="item in newbaixin" :key="item.id">
-              <img :src="item.image" alt="百姓粽鲜肉粽" />
+              <img :src="item.image" alt="百姓粽鲜肉粽" loading="lazy" decoding="async" />
               <h3 style="text-align: center;">{{ item.name }}</h3>
               <p>{{ item.description }}</p>
             </div>
           </div>
 
           <!-- remember家点心产品 -->
-          <div class="item" v-else-if="activeTab === 2">
+          <div class="item" v-show="activeTab === 2">
             <div class="card" v-for="item in newremember" :key="item.id">
-              <img :src="item.image" alt="铭记家奶黄包" />
+              <img :src="item.image" alt="铭记家奶黄包" loading="lazy" decoding="async" />
               <h3 style="text-align: center;">{{ item.name }}</h3>
               <p>{{ item.description }}</p>
             </div>
@@ -374,37 +429,39 @@ const handleTabClick = (index) => {
     <div class="info">
       <!-- 左侧三张图片轮播区域 -->
       <div class="left-banner">
-        <div id="infoCarousel" class="info-carousel">
-          <div class="info-carousel-inner">
-            <div class="info-carousel-item active">
-              <img src="@/assets/fotiaoq.jpg" class="info-carousel-img" alt="资讯轮播图1" />
+        <div id="infoCarousel" class="info-carousel" >
+          <div class="info-carousel-inner" >
+            <div
+              v-for="(item, index) in message"
+              :key="index"
+              :class="['info-carousel-item', { active: index === currentInfoSlide }]"
+            >
+              <img
+                :src="cleanUrl(item.imageUrl) || cleanUrl(item.image) || fallbackInfoImg"
+                class="info-carousel-img"
+                alt="资讯轮播图"
+                loading="lazy"
+                decoding="async"
+              />
               <div class="info-carousel-caption">
-                <p>传统美食文化传承与创新</p>
-              </div>
-            </div>
-            <div class="info-carousel-item">
-              <img src="@/assets/zongzi.jpg" class="info-carousel-img" alt="资讯轮播图2" />
-              <div class="info-carousel-caption">
-                <p>百姓粽系列新品上市</p>
-              </div>
-            </div>
-            <div class="info-carousel-item">
-              <img src="@/assets/ping.jpg" class="info-carousel-img" alt="资讯轮播图3" />
-              <div class="info-carousel-caption">
-                <p>remember家点心品牌推广活动</p>
+                <p>{{ item.title }}</p>
               </div>
             </div>
           </div>
-          <button class="info-carousel-control prev" data-info-slide="prev">
+          <button class="info-carousel-control prev" @click="prevInfoSlide">
             <span class="info-carousel-control-icon">&lt;</span>
           </button>
-          <button class="info-carousel-control next" data-info-slide="next">
+          <button class="info-carousel-control next" @click="nextInfoSlide">
             <span class="info-carousel-control-icon">&gt;</span>
           </button>
           <div class="info-carousel-indicators">
-            <button class="info-carousel-dot active" data-info-slide-to="0"></button>
-            <button class="info-carousel-dot" data-info-slide-to="1"></button>
-            <button class="info-carousel-dot" data-info-slide-to="2"></button>
+            <button
+              v-for="(item, idx) in message"
+              :key="'dot-'+idx"
+              class="info-carousel-dot"
+              :class="{ active: idx === currentInfoSlide }"
+              @click="goToInfoSlide(idx)"
+            ></button>
           </div>
         </div>
       </div>
@@ -412,81 +469,31 @@ const handleTabClick = (index) => {
       <div class="right-info">
         <!-- 头部三个切换按钮 -->
         <div class="info-tabs">
-          <button class="info-tab active" data-tab="news">食品行业新闻</button>
-          <button class="info-tab" data-tab="brand">品牌动态</button>
-          <button class="info-tab" data-tab="seasonal">节令推荐</button>
+          <button class="info-tab" :class="{ active: selectedTab==='news' }" @click="switchInfoTab('news')">食品行业新闻</button>
+          <button class="info-tab" :class="{ active: selectedTab==='brand' }" @click="switchInfoTab('brand')">品牌动态</button>
+          <button class="info-tab" :class="{ active: selectedTab==='seasonal' }" @click="switchInfoTab('seasonal')">节令推荐</button>
         </div>
         <!-- 信息内容区域 -->
         <div class="info-content">
           <!-- 行业新闻内容 -->
-          <div class="info-panel" id="news-panel">
-            <div class="info-item">
-              <span class="info-title">2024年中国食品行业发展趋势分析</span>
-              <span class="info-date">2024-06-15</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">传统美食如何走向国际化市场</span>
-              <span class="info-date">2024-06-10</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">食品安全监管新政策解读</span>
-              <span class="info-date">2024-06-05</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">食品科技创新推动产业升级</span>
-              <span class="info-date">2024-05-28</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">消费者对健康食品需求持续增长</span>
-              <span class="info-date">2024-05-20</span>
+          <div class="info-panel" id="news-panel" v-show="selectedTab==='news'">
+            <div class="info-item" v-for="item in newsList" :key="item.id" @click="openArticle(item)">
+              <span class="info-title">{{ item.title }}</span>
+              <span class="info-date">{{ formatDate(item.createdAt) }}</span>
             </div>
           </div>
           <!-- 品牌动态内容 -->
-          <div class="info-panel hidden" id="brand-panel">
-            <div class="info-item">
-              <span class="info-title"
-                >王殿品牌荣获年度食品安全示范企业称号部分是笔记本上课v基本数据</span
-              >
-              <span class="info-date">2024-06-18</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">百姓粽系列产品销量突破历史新高</span>
-              <span class="info-date">2024-06-12</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">remember家点心全国门店突破200家</span>
-              <span class="info-date">2024-06-08</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">公司成功举办2024新品发布会</span>
-              <span class="info-date">2024-05-30</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">品牌战略升级发布会圆满成功</span>
-              <span class="info-date">2024-05-25</span>
+          <div class="info-panel" id="brand-panel" v-show="selectedTab==='brand'">
+            <div class="info-item" v-for="item in brandList" :key="item.id" @click="openArticle(item)">
+              <span class="info-title">{{ item.title }}</span>
+              <span class="info-date">{{ formatDate(item.createdAt) }}</span>
             </div>
           </div>
           <!-- 节令推荐内容 -->
-          <div class="info-panel hidden" id="seasonal-panel">
-            <div class="info-item">
-              <span class="info-title">端午节粽子选购指南，让您的端午更有味道</span>
-              <span class="info-date">2024-06-16</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">夏季清凉点心推荐，解暑又美味</span>
-              <span class="info-date">2024-06-14</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">六月应季食材大赏，新鲜营养又健康</span>
-              <span class="info-date">2024-06-02</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">梅雨季节如何保存传统点心</span>
-              <span class="info-date">2024-05-29</span>
-            </div>
-            <div class="info-item">
-              <span class="info-title">初夏养生美食推荐，调理身体好时机</span>
-              <span class="info-date">2024-05-22</span>
+          <div class="info-panel" id="seasonal-panel" v-show="selectedTab==='seasonal'">
+            <div class="info-item" v-for="item in seasonalList" :key="item.id" @click="openArticle(item)">
+              <span class="info-title">{{ item.title }}</span>
+              <span class="info-date">{{ formatDate(item.createdAt) }}</span>
             </div>
           </div>
         </div>
@@ -622,33 +629,35 @@ const handleTabClick = (index) => {
 
 /* 重新tap样式 */
 .recom {
-  border: 0.1px solid #ed9c1b;
+  border: 0.0625rem solid #ed9c1b;
   display: flex;
   width: 100%;
-  max-width: 1300px;
+  max-width: 81.25rem;
   margin: 0 auto;
-  padding: 10px;
+  padding: 0.625rem;
   box-sizing: border-box;
 }
 .tap {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  width: 22%;
-  min-height: 450px;
-  border-right: 1px solid #ed9c1b;
+  width: 18vw;
+  height: 18vw;
+  border-right: 0.0625rem solid #ed9c1b;
 }
 .show {
-  width: 78%;
-  min-height: 450px;
-  padding: 30px;
+  width: calc(100% - 18vw);
+  height: auto;
+  min-height: 18vw;
+  padding: 2vw;
   box-sizing: border-box;
+  overflow: visible;
 }
 .box {
   cursor: pointer;
-  padding: 1.5rem 1rem;
+  padding: 1.2vw 0.8vw;
   text-align: center;
-  font-size: 1.3rem;
+  font-size: clamp(0.9rem, 1.1vw, 1.25rem);
   border-bottom: 1px solid #eee;
   transition: all 0.3s ease;
   position: relative;
@@ -672,50 +681,57 @@ const handleTabClick = (index) => {
   right: 0;
   top: 50%;
   transform: translateY(-50%);
-  width: 4px;
-  height: 20px;
+  width: 0.3vw;
+  height: 1.2vw;
   background-color: #ed9c1b;
 }
 .item {
   display: flex;
   justify-content: space-between;
   width: 100%;
+  align-items: flex-start;
 }
 .card {
-  flex: 0 0 calc(32% - 15px);
+  flex: 0 0 calc(32% - 0.9375rem);
   box-sizing: border-box;
-  padding: 20px;
-  border: 1px solid #eee;
-  border-radius: 10px;
-  background: #fff;
-  margin: 0 8px;
+  padding: 1.5rem 1.25rem;
+  border: 0.0625rem solid #eee;
+  border-radius: 0.625rem;
+  background-color: #fff;
+  margin: 0 0.5rem;
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 .card img {
-  width: 100%;
-  height: 240px;
+  width: 10rem;
+  height: 10rem;
   object-fit: cover;
-  border-radius: 6px;
-  margin-bottom: 15px;
+  border-radius: 0.375rem;
+  margin: 0 auto 1.25rem auto;
+  display: block;
+  box-shadow: 0 0.125rem 0.5rem rgba(0,0,0,0.1);
 }
 
 .card p {
-  /* 限制最多显示2行，添加多浏览器兼容性支持 */
-  display: -webkit-box;
-  display: -moz-box;
-  display: -ms-flexbox;
-  display: flex;
-  -webkit-line-clamp: 2;
-  -moz-line-clamp: 2;
-  line-clamp: 2;
-  -webkit-box-orient: vertical;
-  -moz-box-orient: vertical;
-  -ms-box-orient: vertical;
-  flex-direction: column;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  line-height: 1.5;
-  height: 3em; /* 约等于两行文字高度 */
-  margin-bottom: 10px;
+  /* 优化文字显示，确保内容可见性 */
+  display: block;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.6;
+  height: auto;
+  margin-bottom: 15px;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.card h3 {
+  margin: 0 0 1rem 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #333;
+  line-height: 1.4;
 }
 
 /* 响应式设计 */
@@ -723,29 +739,40 @@ const handleTabClick = (index) => {
   .recom {
     flex-direction: column;
     max-width: 100%;
-    padding: 5px;
+    padding: 0.3125rem;
   }
   .tap {
     width: 100%;
-    min-height: auto;
+    height: auto;
     border-right: none;
-    border-bottom: 1px solid #ed9c1b;
+    border-bottom: 0.0625rem solid #ed9c1b;
   }
   .show {
     width: 100%;
-    min-height: auto;
-    padding: 20px;
+    height: auto;
+    padding: 5vw;
+    overflow: visible;
   }
   .box {
-    padding: 15px 0;
-    font-size: 1.1rem;
+    padding: 4vw 0;
+    font-size: 3.2vw;
   }
   .card {
-    margin: 0 5px 15px 5px;
-    padding: 15px;
+    margin: 0 0.3125rem 0.9375rem 0.3125rem;
+    padding: 1.25rem 1rem;
+    min-height: 240px;
   }
   .card img {
-    height: 180px;
+    width: 8rem;
+    height: 8rem;
+  }
+  .card h3 {
+    font-size: 1rem;
+    margin-bottom: 0.75rem;
+  }
+  .card p {
+    font-size: 0.85rem;
+    line-height: 1.5;
   }
 }
 
@@ -757,33 +784,46 @@ const handleTabClick = (index) => {
   }
   .tap {
     width: 100%;
-    min-height: auto;
+    height: auto;
     border-right: none;
-    border-bottom: 1px solid #ed9c1b;
+    border-bottom: 0.0625rem solid #ed9c1b;
     flex-direction: row;
     justify-content: space-between;
   }
   .show {
     width: 100%;
-    padding: 25px;
+    padding: 4vw;
+    overflow: visible;
   }
   .box {
     flex: 1;
     border-bottom: none;
-    border-right: 1px solid #f0f0f0;
-    padding: 1.2rem 1rem;
+    border-right: 0.0625rem solid #f0f0f0;
+    padding: 2.5vw 2vw;
   }
   .box:last-child {
     border-right: none;
   }
   .item {
     flex-direction: column;
-    gap: 25px;
+    gap: 1.5625rem;
   }
   .card {
     width: 100%;
     margin-bottom: 0;
     margin: 0;
+    min-height: 220px;
+    padding: 1.125rem;
+  }
+  .card img {
+    width: 7rem;
+    height: 7rem;
+  }
+  .card h3 {
+    font-size: 0.95rem;
+  }
+  .card p {
+    font-size: 0.8rem;
   }
 }
 
@@ -793,14 +833,15 @@ const handleTabClick = (index) => {
     flex-direction: row;
   }
   .tap {
-    width: 22%;
-    min-height: 450px;
-    border-right: 1px solid #ed9c1b;
+    width: 18vw;
+    height: 18vw;
+    border-right: 0.0625rem solid #ed9c1b;
     flex-direction: column;
   }
   .show {
-    width: 78%;
-    padding: 30px;
+    width: calc(100% - 18vw);
+    padding: 2vw;
+    overflow: visible;
   }
   .item {
     flex-direction: row;
@@ -808,7 +849,8 @@ const handleTabClick = (index) => {
   }
   .card {
     flex: 0 0 calc(32% - 15px);
-    margin: 0 8px;
+    margin: 0 0.5rem;
+    min-height: 280px;
   }
 }
 
@@ -818,13 +860,11 @@ const handleTabClick = (index) => {
     max-width: 95%;
   }
   .show {
-    padding: 20px;
+    padding: 1.5rem;
+    overflow: visible;
   }
   .card {
     margin: 0 5px;
-  }
-  .card img {
-    height: 200px;
   }
 }
 
@@ -1194,3 +1234,12 @@ const handleTabClick = (index) => {
 </style>
 
 /* 添加轮播图链接样式 */ .carousel-link { display: block; width: 100%; height: 100%; }
+const preloadImages = (list) => {
+  list.forEach(i => {
+    const u = typeof i.image === 'string' ? i.image.trim() : ''
+    if (u) {
+      const img = new Image()
+      img.src = u
+    }
+  })
+}

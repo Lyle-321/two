@@ -1,8 +1,11 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { ElMessageBox } from 'element-plus'
+import { useUserStore } from '@/stores/modules/user.js'
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 
 // 控制二级菜单展开/收起状态
 const expandedMenu = ref('')
@@ -65,6 +68,7 @@ const updateActiveMenuItem = () => {
     '/DataManagement': '数据管理',
     '/UserManagement': '用户管理',
     '/MessageManagement': '留言管理',
+    '/AdminAdmin': '管理员管理',
   }
 
   // 查找匹配的菜单项
@@ -91,6 +95,20 @@ watch(() => route.path, updateActiveMenuItem)
 onMounted(() => {
   updateActiveMenuItem()
 })
+
+const currentUsername = computed(() => {
+  const u = userStore.getUser?.() || userStore.user
+  return (u && u.username) ? u.username : '管理员'
+})
+
+const handleLogout = async () => {
+  try {
+    await ElMessageBox.confirm('确认退出登录？', '提示', { type: 'warning' })
+    userStore.removeUser()
+    userStore.removeToken()
+    router.push('/AdminLogin')
+  } catch (e) {}
+}
 </script>
 <template>
   <div class="all">
@@ -101,6 +119,10 @@ onMounted(() => {
         <span></span>
         <span></span>
         <span></span>
+      </div>
+      <div class="head-right">
+        <span class="greet">你好 {{ currentUsername }}</span>
+        <button class="logout-btn" @click="handleLogout">退出登录</button>
       </div>
     </div>
     <!-- 下面内容 -->
@@ -185,6 +207,13 @@ onMounted(() => {
         </div>
         <div
           class="item"
+          :class="{ active: activeMainItem === '管理员管理' }"
+          @click="handleMainItemClick('/AdminAdmin', '管理员管理')"
+        >
+          管理员管理
+        </div>
+        <div
+          class="item"
           :class="{ active: activeMainItem === '留言管理' }"
           @click="handleMainItemClick('/MessageManagement', '留言管理')"
         >
@@ -200,31 +229,57 @@ onMounted(() => {
 
 <style scoped>
 .head {
-  height: 70px;
+  height: 3.65vw;
   width: 100%;
   background-color: #333;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 1.5rem;
+  padding: 0 1.25vw;
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1000;
 }
-.logo {
-  color: rgb(231, 119, 119);
-  font-size: 1.5rem;
-  font-weight: bold;
-  margin-left: 1rem;
-}
+  .logo {
+    color: rgb(231, 119, 119);
+    font-size: 1.25vw;
+    font-weight: bold;
+    margin-left: 0.833vw;
+  }
+
+  .head-right {
+    display: flex;
+    align-items: center;
+    gap: 0.833vw;
+    margin-left: auto;
+  }
+
+  .greet {
+    color: #fff;
+    font-size: 0.938vw;
+  }
+
+  .logout-btn {
+    background: #ef4444;
+    color: #fff;
+    border: none;
+    border-radius: 0.313vw;
+    padding: 0.417vw 0.833vw;
+    font-size: 0.833vw;
+    cursor: pointer;
+  }
+
+  .logout-btn:hover {
+    background: #dc2626;
+  }
 
 /* 侧边导航栏 */
 .content {
   display: flex;
-  height: calc(100vh - 70px);
-  margin-top: 70px; /* 为固定头部预留空间 */
+  height: calc(100vh - 3.65vw);
+  margin-top: 3.65vw; /* 为固定头部预留空间 */
 }
 
 .main-content {
@@ -234,12 +289,12 @@ onMounted(() => {
 }
 
 .sidebar {
-  width: 10rem;
+  width: 12vw;
   height: 100%;
   background-color: #1f2937;
   color: #fff;
-  padding: 1.5rem 0rem;
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.15);
+  padding: 1.25vw 0;
+  box-shadow: 0.104vw 0 0.417vw rgba(0, 0, 0, 0.15);
   transition: all 0.3s ease;
   overflow-y: auto;
   position: relative;
@@ -262,17 +317,17 @@ onMounted(() => {
 /* 关闭按钮 */
 .close-btn {
   position: absolute;
-  top: 1rem;
-  right: 1rem;
-  width: 30px;
-  height: 30px;
+  top: 0.833vw;
+  right: 0.833vw;
+  width: 1.563vw;
+  height: 1.563vw;
   background-color: rgba(255, 255, 255, 0.1);
   color: white;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  font-size: 1.042vw;
   cursor: pointer;
   transition: all 0.3s ease;
   display: none;
@@ -288,30 +343,30 @@ onMounted(() => {
   display: none;
   flex-direction: column;
   justify-content: space-between;
-  width: 30px;
-  height: 21px;
+  width: 1.563vw;
+  height: 1.094vw;
   cursor: pointer;
   z-index: 1001;
   position: absolute;
-  right: 1.5rem;
+  right: 1.25vw;
 }
 
 .menu-toggle span {
   display: block;
-  height: 3px;
+  height: 0.156vw;
   width: 100%;
   background-color: #fff;
-  border-radius: 3px;
+  border-radius: 0.156vw;
   transition: all 0.3s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0.052vw 0.104vw rgba(0, 0, 0, 0.3);
 }
 
 .item {
-  padding: 1rem 0.75rem;
-  border-radius: 8px;
+  padding: 1vw 0.8vw;
+  border-radius: 0.417vw;
   cursor: pointer;
   transition: all 0.3s ease;
-  font-size: 0.875rem;
+  font-size: 0.9vw;
   font-weight: 500;
   position: relative;
   overflow: hidden;
@@ -323,7 +378,7 @@ onMounted(() => {
   left: 0;
   top: 0;
   height: 100%;
-  width: 4px;
+  width: 0.26vw;
   background-color: #4f46e5;
   transform: translateX(-100%);
   transition: transform 0.3s ease;
@@ -349,11 +404,11 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1rem 0.75rem;
-  border-radius: 8px;
+  padding: 1vw 0.8vw;
+  border-radius: 0.417vw;
   cursor: pointer;
   transition: all 0.3s ease;
-  font-size: 0.875rem;
+  font-size: 0.9vw;
   font-weight: 500;
   position: relative;
   overflow: hidden;
@@ -365,7 +420,7 @@ onMounted(() => {
   left: 0;
   top: 0;
   height: 100%;
-  width: 4px;
+  width: 0.26vw;
   background-color: #4f46e5;
   transform: translateX(-100%);
   transition: transform 0.3s ease;
@@ -382,7 +437,7 @@ onMounted(() => {
 
 /* 箭头样式 */
 .arrow {
-  font-size: 0.75rem;
+  font-size: 0.8vw;
   transition: transform 0.3s ease;
 }
 
@@ -392,25 +447,25 @@ onMounted(() => {
 
 /* 二级菜单样式 */
 .sub-menu {
-  padding-left: 1.5rem;
+  padding-left: 1.5vw;
   overflow: hidden;
-  max-height: 200px;
+  max-height: 12vw;
   transition: max-height 0.3s ease;
 }
 
 .sub-item {
-  padding: 0.75rem 0.5rem;
-  border-radius: 4px;
+  padding: 0.8vw 0.6vw;
+  border-radius: 0.208vw;
   cursor: pointer;
   transition: all 0.3s ease;
-  font-size: 0.8125rem;
+  font-size: 0.8vw;
   color: rgba(255, 255, 255, 0.85);
 }
 
 .sub-item:hover {
   background-color: rgba(255, 255, 255, 0.1);
   color: #ffffff;
-  padding-left: 0.75rem;
+  padding-left: 0.625vw;
 }
 
 .sub-item.active {
@@ -429,7 +484,7 @@ onMounted(() => {
 
   /* 确保头部有足够空间显示菜单按钮 */
   .head {
-    padding-right: 4rem;
+    padding-right: 3.333vw;
     position: fixed;
     top: 0;
     left: 0;
@@ -437,25 +492,29 @@ onMounted(() => {
     z-index: 1000;
   }
 
+  .head-right {
+    display: none;
+  }
+
   /* 内容区域保持横向布局 */
   .content {
     flex-direction: row;
-    margin-top: 70px;
+    margin-top: 3.65vw;
   }
 
   /* 侧边栏默认隐藏，使用绝对定位覆盖整个屏幕 */
   .sidebar {
     position: fixed;
-    top: 70px;
+    top: 3.65vw;
     left: 0;
     right: 0;
     bottom: 0;
     width: 100%;
-    height: calc(100vh - 70px);
+    height: calc(100vh - 3.65vw);
     transform: translateY(-100%);
     z-index: 999; /* 侧边栏层级低于头部但高于内容 */
-    padding: 4rem 1rem 2rem;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    padding: 3.333vw 0.833vw 1.667vw;
+    box-shadow: 0 0.104vw 0.521vw rgba(0, 0, 0, 0.3);
     transition: transform 0.3s ease-out;
   }
 
@@ -472,7 +531,7 @@ onMounted(() => {
   /* 移动端主内容区域样式调整 */
   .main-content {
     margin-left: 0;
-    height: calc(100vh - 70px);
+    height: calc(100vh - 3.65vw);
     overflow-y: auto;
   }
 
@@ -480,18 +539,18 @@ onMounted(() => {
   .item,
   .parent-item {
     text-align: left;
-    padding: 1rem;
-    margin-bottom: 0.5rem;
+    padding: 0.833vw;
+    margin-bottom: 0.417vw;
   }
 
   .sub-menu {
-    padding-left: 2rem;
+    padding-left: 1.667vw;
   }
 
   /* 移动端遮罩层样式 */
   .overlay {
     position: fixed;
-    top: 70px;
+    top: 3.65vw;
     left: 0;
     right: 0;
     bottom: 0;

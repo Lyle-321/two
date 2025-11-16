@@ -1,6 +1,6 @@
 <script setup>
-import { ref, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import {getAllAdvertisements} from '@/api/Advertisement'
 import {getProductClassification, getProductListByBrandIdPage} from '@/api/Product'
 
@@ -12,20 +12,39 @@ const router = useRouter()
 // 提交获取产品列表
 const toform = ref({
   pageNum: 1,
-  pageSize: 8,
+  pageSize: 16,
   brandId: '',
   categoryId: ''
 })
 
 const productList = ref({})
 const loading = ref(false)
+const dataCache = new Map()
 
 // 发生请求
+const makeKey = (form) => `${form.brandId || ''}-${form.categoryId || ''}-${form.pageNum}-${form.pageSize}`
+const preloadListImages = (list = []) => {
+  list.forEach(p => {
+    const src = typeof p.image === 'string' ? p.image.trim() : ''
+    if (src) {
+      const img = new Image()
+      img.src = src
+    }
+  })
+}
 const getProductList = async () => {
+  const key = makeKey(toform.value)
+  if (dataCache.has(key)) {
+    productList.value = dataCache.get(key)
+    loading.value = false
+    return
+  }
   loading.value = true
   try {
     const res = await getProductListByBrandIdPage(toform.value)
     productList.value = res.data || { records: [] }
+    dataCache.set(key, productList.value)
+    preloadListImages(productList.value.records || [])
     console.log('产品列表:', productList.value)
   } catch (error) {
     console.error('获取产品列表失败:', error)
@@ -41,9 +60,17 @@ const getProductList = async () => {
 const advertisements = ref([])
 
 // 发送请求
- const getallAdvertisements = async () => {
+const getallAdvertisements = async () => {
   const res = await getAllAdvertisements()
   advertisements.value = res.data.filter(item => item.position === '品牌页')
+  // 预加载广告图，避免切换时重新加载
+  advertisements.value.forEach(ad => {
+    const url = typeof ad.imageUrl === 'string' ? ad.imageUrl.replace(/[`\s]/g, '') : ''
+    if (url) {
+      const img = new Image()
+      img.src = url
+    }
+  })
   console.log('品牌页广告:', advertisements.value)
 }
 
@@ -78,14 +105,14 @@ const currentBackgroundImage = computed(() => {
     if (!url) return ''
     return url.replace(/[`\s]/g, '')
   }
-  
+
   // 根据不同页面返回对应的广告图片
   const imageMap = {
     wangdian: cleanUrl(advertisements.value.find(ad => ad.id === 6)?.imageUrl) || '',
     baixingzong: cleanUrl(advertisements.value.find(ad => ad.id === 5)?.imageUrl) || '',
     mingjiadianxin: cleanUrl(advertisements.value.find(ad => ad.id === 4)?.imageUrl) || ''
   }
-  
+
   return imageMap[activeButton.value] || ''
 })
 
@@ -117,7 +144,7 @@ const subCategories = computed(() => {
       }))
     ]
   }
-  
+
   return baseSubCategories
 })
 
@@ -142,7 +169,7 @@ const changeCategory = (category) => {
   } else {
     activeSubCategory.value = ''
   }
-  
+
   // 更新brandId
   if (category === 'wangdian') {
     toform.value.brandId = '1'
@@ -151,14 +178,14 @@ const changeCategory = (category) => {
   } else if (category === 'mingjiadianxin') {
     toform.value.brandId = '3'
   }
-  
+
   // 获取选中的子分类的originalId
   const selectedSubCategory = categories[category]?.find(sub => sub.id === activeSubCategory.value)
   toform.value.categoryId = selectedSubCategory?.originalId || ''
-  
+
   // 重置页码
   toform.value.pageNum = 1
-  
+
   // 重新获取产品列表
   getProductList()
 }
@@ -166,38 +193,30 @@ const changeCategory = (category) => {
 // 切换子分类
 const changeSubCategory = (subCategoryId) => {
   activeSubCategory.value = subCategoryId
-  
+
   // 获取选中的子分类的originalId
   const categories = subCategories.value
   const selectedSubCategory = categories[activeButton.value]?.find(sub => sub.id === subCategoryId)
   toform.value.categoryId = selectedSubCategory?.originalId || ''
-  
+
   // 重置页码
   toform.value.pageNum = 1
-  
+
   // 重新获取产品列表
   getProductList()
 }
 
-// 组件加载时默认选中第一个子分类
-if (subCategories.value[activeButton.value] && subCategories.value[activeButton.value].length > 0) {
-  activeSubCategory.value = subCategories.value[activeButton.value][0].id
-  
-  // 初始化时设置默认的brandId和categoryId
-  if (activeButton.value === 'wangdian') {
-    toform.value.brandId = '1'
-  } else if (activeButton.value === 'baixingzong') {
-    toform.value.brandId = '2'
-  } else if (activeButton.value === 'mingjiadianxin') {
-    toform.value.brandId = '3'
+const route = useRoute()
+onMounted(async () => {
+  await getAllClass()
+  const brandKey = route.query?.brand
+  const allow = ['wangdian', 'baixingzong', 'mingjiadianxin']
+  if (allow.includes(brandKey)) {
+    changeCategory(brandKey)
+  } else {
+    changeCategory(activeButton.value)
   }
-  
-  const selectedSubCategory = subCategories.value[activeButton.value].find(sub => sub.id === activeSubCategory.value)
-  toform.value.categoryId = selectedSubCategory?.originalId || ''
-  
-  // 初始加载产品列表
-  getProductList()
-}
+})
 
 // 处理页码变化
 const handlePageChange = (current) => {
@@ -265,42 +284,41 @@ const handlePageChange = (current) => {
         </div>
       </div>
       <!-- 主体内容 -->
-      <div class="contect">
+  <div class="contect">
         <div class="card-grid">
-          <!-- 加载状态 -->
-          <div v-if="loading" class="empty-state">
-            <p>加载中...</p>
-          </div>
-          
-          <!-- 动态渲染产品卡片 -->
-          <template v-else>
-            <div v-for="product in productList.records" :key="product.id" class="card-item">
-              <div class="card" @click="navigateToDetail(product.id)">
-                <img 
-                  :src="product.image ? product.image : '@/assets/fotiaoq.jpg'" 
-                  class="card-img-top" 
-                  :alt="product.name" 
-                />
-                <div class="card-body">
-                  <h5 class="card-title">{{ product.name }}</h5>
-                </div>
+          <div v-for="product in productList.records" :key="product.id" class="card-item">
+            <div class="card" @click="navigateToDetail(product.id)">
+              <img
+                :src="product.image ? product.image : '@/assets/fotiaoq.jpg'"
+                class="card-img-top"
+                :alt="product.name"
+                loading="lazy"
+                decoding="async"
+              />
+              <div class="card-body">
+                <h5 class="card-title">{{ product.name }}</h5>
               </div>
             </div>
-            
-            <!-- 空状态处理 -->
-            <div v-if="!productList.records || productList.records.length === 0" class="empty-state">
-              <p>暂无产品数据</p>
-            </div>
-          </template>
+          </div>
+
+          <!-- 空状态处理 -->
+          <div v-if="!productList.records || productList.records.length === 0" class="empty-state">
+            <p>暂无产品数据</p>
+          </div>
+
+          <!-- 加载覆盖层 -->
+          <div v-show="loading" class="loading-overlay">
+            <p>加载中...</p>
+          </div>
         </div>
       </div>
     </div>
   </div>
   <div class="example-pagination-block">
-    <el-pagination 
-      :page-size="toform.pageSize" 
-      :pager-count="5" 
-      layout="prev, pager, next, jumper, ->, total" 
+    <el-pagination
+      :page-size="toform.pageSize"
+      :pager-count="5"
+      layout="prev, pager, next, ->"
       :total="productList.total || 0"
       :current-page="toform.pageNum"
       @current-change="handlePageChange"
@@ -317,15 +335,17 @@ const handlePageChange = (current) => {
 /* 产品卡片图片统一大小 */
 .card-img-top {
   width: 100% !important;
-  height: 200px !important;
+  aspect-ratio: 1 / 1;
+  height: auto !important;
   object-fit: cover !important;
-  border-radius: 12px 12px 0 0 !important; /* 顶部圆角与卡片一致 */
+  border-radius: 8px 8px 0 0 !important;
 }
 
 /* 响应式卡片容器样式 */
 .contect {
   padding: 1rem 0;
   width: 100%;
+  position: relative;
 }
 
 /* CSS Grid 布局实现精确断点控制 */
@@ -344,22 +364,22 @@ const handlePageChange = (current) => {
 /* 卡片样式 */
 .card {
   border: 1px solid #e0e0e0;
-  border-radius: 12px; /* 添加更大的圆角 */
+  border-radius: 8px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   transition:
     transform 0.3s ease,
     box-shadow 0.3s ease;
   width: 100%; /* 确保卡片占满网格项 */
-  height: 100%; /* 确保卡片高度一致 */
+  height: auto;
   display: flex;
   flex-direction: column;
 }
 
 /* 卡片内容区 - 文字居中 */
 .card-body {
-  padding: 15px;
+  padding: 0.5rem;
   text-align: center; /* 文字居中 */
-  flex-grow: 1;
+  flex-grow: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -368,8 +388,8 @@ const handlePageChange = (current) => {
 
 /* 卡片标题 - 文字居中 */
 .card-title {
-  margin: 0 0 8px 0;
-  font-size: 16px;
+  margin: 0;
+  font-size: 0.875rem;
   font-weight: 600;
   color: #333;
   text-align: center; /* 确保标题居中 */
@@ -405,6 +425,16 @@ const handlePageChange = (current) => {
   font-size: 16px;
 }
 
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.6);
+  z-index: 5;
+}
+
 /* 分页样式 */
 .example-pagination-block {
   margin-top: 40px;
@@ -412,44 +442,34 @@ const handlePageChange = (current) => {
   padding-bottom: 40px;
 }
 
-.card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
+
 
 /* 精确断点响应式布局 */
-/* 小于1200px - 每行3个卡片 */
+/* 小于1200px - 桌面仍保持每行4个卡片 */
 @media (max-width: 1199px) {
   .card-grid {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 35px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 32px;
   }
 }
 
-/* 小于990px - 每行2个卡片 */
+/* 小于990px - 桌面/平板仍保持每行4个卡片 */
 @media (max-width: 989px) {
   .card-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 30px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 28px;
   }
 }
 
-/* 小于770px - 每行2个卡片，移动端也保持双列布局 */
+/* 小于770px - 每行2个卡片 */
 @media (max-width: 769px) {
   .card-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 30px;
-  }
-
-  .card-img-top {
-    height: 150px !important;
+    gap: 20px;
   }
 }
 
-.card:hover {
-  transform: translateY(-5px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
-}
+
 
 /* 响应式调整 */
 @media (max-width: 768px) {
@@ -463,9 +483,6 @@ const handlePageChange = (current) => {
 }
 
 @media (max-width: 576px) {
-  .card-img-top {
-    height: 180px !important;
-  }
 }
 
 /* 分类盒子样式 */
@@ -737,11 +754,8 @@ const handlePageChange = (current) => {
 
   /* 小屏手机上也保持双列布局，但调整间距 */
   .card-grid {
+    grid-template-columns: repeat(2, 1fr);
     gap: 15px;
-  }
-
-  .card-img-top {
-    height: 120px !important;
   }
 }
 
@@ -823,7 +837,6 @@ const handlePageChange = (current) => {
     font-size: 13px;
   }
 
-  /* 移动端保持双列布局 */
   .card-grid {
     grid-template-columns: repeat(2, 1fr);
     gap: 15px;

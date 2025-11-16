@@ -625,7 +625,7 @@ onUnmounted(() => {
       ref="productFormRef"
       :model="productForm"
       :rules="formRules"
-      label-width="100px"
+      label-width="5.208vw"
       class="product-form"
     >
       <!-- 上半部分：基本信息 -->
@@ -713,8 +713,8 @@ onUnmounted(() => {
       </div>
       
       <!-- 属性编辑弹窗 -->
-      <el-dialog v-model="dialogVisible" title="编辑产品属性" width="400px">
-        <el-form :model="attributeForm" label-width="80px">
+      <el-dialog v-model="dialogVisible" title="编辑产品属性" width="20.833vw">
+        <el-form :model="attributeForm" label-width="4.167vw">
           <el-form-item label="属性名称">
             <el-input v-model="attributeForm.name" placeholder="请输入属性名称" />
           </el-form-item>
@@ -774,50 +774,50 @@ onUnmounted(() => {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 20px;
+    margin-bottom: 1.042vw;
   }
 
   .product-detail-container {
-    padding: 20px;
+    padding: 1.042vw;
     background-color: #f5f7fa;
     min-height: 100vh;
   }
   
   .page-title {
-    margin-bottom: 20px;
+    margin-bottom: 1.042vw;
     color: #333;
-    font-size: 20px;
+    font-size: 1.042vw;
     font-weight: 600;
   }
   
   .product-form {
     background-color: #fff;
-    padding: 20px;
-    border-radius: 8px;
-    box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+    padding: 1.042vw;
+    border-radius: 0.417vw;
+    box-shadow: 0 0.104vw 0.625vw 0 rgba(0, 0, 0, 0.1);
   }
   
   .basic-info-section {
-    margin-bottom: 30px;
+    margin-bottom: 1.563vw;
   }
   
   /* 编辑器区域样式 */
   .editor-section {
-    margin-bottom: 30px;
+    margin-bottom: 1.563vw;
   }
   
   .editor-container {
-    border: 1px solid #dcdfe6;
-    border-radius: 4px;
+    border: 0.052vw solid #dcdfe6;
+    border-radius: 0.208vw;
     overflow: hidden;
   }
   
   .toolbar-wrapper {
-    border-bottom: 1px solid #dcdfe6;
+    border-bottom: 0.052vw solid #dcdfe6;
   }
   
   .editor-wrapper {
-    height: 400px;
+    height: 20.833vw;
     overflow-y: auto;
   }
   
@@ -835,25 +835,25 @@ onUnmounted(() => {
   /* 响应式设计中的编辑器样式 */
    @media (max-width: 768px) {
      .editor-wrapper {
-       height: 300px;
+       height: 15.625vw;
      }
    }
    
     .section-title {
-    font-size: 16px;
+    font-size: 0.833vw;
     font-weight: 600;
     color: #606266;
-    margin-bottom: 15px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid #ebeef5;
+    margin-bottom: 0.781vw;
+    padding-bottom: 0.521vw;
+    border-bottom: 0.052vw solid #ebeef5;
   }
   
 
   
   /* 封面图片上传样式 */
   .cover-upload {
-    width: 150px;
-    height: 150px;
+    width: 7.813vw;
+    height: 7.813vw;
   }
   
   .cover-upload :deep(.el-upload) {
@@ -890,36 +890,36 @@ onUnmounted(() => {
     display: flex;
     justify-content: center;
     align-items: center;
-    height: 30px;
+    height: 1.563vw;
     cursor: pointer;
   }
   
   .upload-tip {
-    margin-top: 10px;
+    margin-top: 0.521vw;
     color: #909399;
-    font-size: 12px;
+    font-size: 0.625vw;
   }
   
   /* 控制图片预览大小 */
   .avatar {
-    width: 120px;
-    height: 120px;
+    width: 6.25vw;
+    height: 6.25vw;
     object-fit: cover;
-    border-radius: 8px;
+    border-radius: 0.417vw;
   }
   
   /* 优化上传图标容器样式 */
   .avatar-uploader-icon {
-    width: 120px;
-    height: 120px;
+    width: 6.25vw;
+    height: 6.25vw;
     background-color: #f0f2f5;
-    border: 1px dashed #dcdfe6;
-    border-radius: 8px;
+    border: 0.052vw dashed #dcdfe6;
+    border-radius: 0.417vw;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #909399;
-    font-size: 24px;
+    font-size: 1.25vw;
     transition: all 0.3s;
   }
   
@@ -932,11 +932,11 @@ onUnmounted(() => {
   
   /* 产品属性区域样式 */
   .attributes-section {
-    margin-bottom: 15px;
-    padding: 8px;
+    margin-bottom: 0.781vw;
+    padding: 0.417vw;
     background-color: #fafafa;
-    border-radius: 4px;
-    border: 1px solid #ebeef5;
+    border-radius: 0.208vw;
+    border: 0.052vw solid #ebeef5;
     /* 响应式容器 */
     box-sizing: border-box;
   }
@@ -944,20 +944,20 @@ onUnmounted(() => {
   .attributes-list {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 0.417vw;
   }
   
   .attribute-item {
     display: flex;
     align-items: center;
-    padding: 6px 10px;
+    padding: 0.313vw 0.521vw;
     background-color: #fff;
-    border: 1px solid #dcdfe6;
-    border-radius: 3px;
-    min-width: 140px;
+    border: 0.052vw solid #dcdfe6;
+    border-radius: 0.156vw;
+    min-width: 7.292vw;
     flex: 1;
-    max-width: calc(50% - 4px);
-    font-size: 12px;
+    max-width: calc(50% - 0.208vw);
+    font-size: 0.625vw;
     /* 确保内容不会溢出 */
     overflow: hidden;
     box-sizing: border-box;
@@ -966,126 +966,126 @@ onUnmounted(() => {
   .attribute-actions {
     margin-left: auto;
     display: flex;
-    gap: 5px;
+    gap: 0.26vw;
     /* 确保操作按钮不会被挤压 */
     flex-shrink: 0;
   }
   
   .attribute-item .el-button--text {
-    padding: 0 5px;
+    padding: 0 0.26vw;
     /* 确保按钮在小屏幕上也能正常点击 */
-    min-width: 24px;
-    height: 24px;
+    min-width: 1.25vw;
+    height: 1.25vw;
     display: flex;
     align-items: center;
     justify-content: center;
   }
   
   /* 响应式设计优化 */
-  @media (max-width: 768px) {
+   @media (max-width: 768px) {
     .attributes-section {
-      padding: 6px;
-      margin-bottom: 10px;
+      padding: 0.313vw;
+      margin-bottom: 0.521vw;
     }
     
     .attributes-list {
-      gap: 6px;
+      gap: 0.313vw;
     }
     
     .attribute-item {
       /* 在移动设备上改为单列布局 */
       max-width: 100%;
       min-width: auto;
-      padding: 8px;
-      font-size: 11px;
+      padding: 0.417vw;
+      font-size: 0.573vw;
     }
     
     .attribute-label {
-      font-size: 10px;
-      margin-right: 4px;
+      font-size: 0.521vw;
+      margin-right: 0.208vw;
     }
     
     .attribute-value {
-      font-size: 11px;
+      font-size: 0.573vw;
       /* 确保在小屏幕上有足够的空间显示内容 */
       flex: 1;
       min-width: 0;
     }
     
     .attribute-actions {
-      gap: 3px;
+      gap: 0.156vw;
     }
     
     .attribute-item .el-button--text {
-      padding: 0 4px;
-      min-width: 20px;
-      height: 20px;
+      padding: 0 0.208vw;
+      min-width: 1.042vw;
+      height: 1.042vw;
     }
   }
   
   @media (max-width: 480px) {
-    .attributes-section {
-      padding: 4px;
-    }
+   .attributes-section {
+    padding: 0.208vw;
+   }
     
     .attribute-item {
-      padding: 6px;
-      font-size: 10px;
+      padding: 0.313vw;
+      font-size: 0.521vw;
     }
     
     .attribute-label {
-      font-size: 9px;
+      font-size: 0.469vw;
     }
     
     .attribute-value {
-      font-size: 10px;
+      font-size: 0.521vw;
     }
     
     /* 在极小屏幕上优化按钮显示 */
     .attribute-actions {
-      gap: 2px;
+      gap: 0.104vw;
     }
     
     .attribute-item .el-button--text {
-      padding: 0 3px;
+      padding: 0 0.156vw;
     }
   }
   
   .attribute-label {
-    font-size: 11px;
+    font-size: 0.573vw;
     color: #909399;
-    margin-right: 6px;
+    margin-right: 0.313vw;
     font-weight: 500;
     white-space: nowrap;
     flex-shrink: 0;
   }
   
   .attribute-value {
-    font-size: 12px;
+    font-size: 0.625vw;
     color: #303133;
     word-break: break-all;
     flex: 1;
   }
   
   .form-actions {
-    margin-top: 20px;
+    margin-top: 1.042vw;
     text-align: right;
-    padding-top: 20px;
-    border-top: 1px solid #ebeef5;
+    padding-top: 1.042vw;
+    border-top: 0.052vw solid #ebeef5;
   }
   
   .form-actions .el-button {
-    margin-left: 10px;
+    margin-left: 0.521vw;
   }
   
   /* 响应式设计 */
   @media (max-width: 768px) {
     .product-detail-container {
-      padding: 10px;
+      padding: 0.521vw;
     }
     
     .product-form {
-      padding: 15px;
+      padding: 0.781vw;
     }
     
     .attribute-item {

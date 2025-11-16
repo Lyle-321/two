@@ -1,5 +1,15 @@
 import request from '@/utils/request'
-//获取文章列表
+
+//获取全部文章
+export const getAllArticle = () => {
+  return request({
+    url: '/article/selectAll',
+    method: 'get',
+  })
+}
+
+
+
 // 获取文章分页列表
 export const getArticleList = (params) => {
   return request({
@@ -42,3 +52,4 @@ export const getArticleCategoryList = () => {
     method: 'get',
   })
 }
+

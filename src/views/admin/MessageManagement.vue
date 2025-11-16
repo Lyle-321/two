@@ -147,7 +147,7 @@ onMounted(() => {
     <el-dialog
       v-model="dialogVisible"
       title="留言详情"
-      width="600px"
+      width="40vw"
     >
       <div v-if="selectedMessage" class="message-detail">
         <div class="detail-item">
@@ -181,25 +181,25 @@ onMounted(() => {
 
 <style scoped>
 .message-management {
-  padding: 20px;
+  padding: 1.042vw;
 }
 
 .page-header {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
 
 .page-header h2 {
   margin: 0;
   color: #333;
-  font-size: 20px;
+  font-size: 1.042vw;
   font-weight: 600;
 }
 
 .content-wrapper {
   background: #fff;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  border-radius: 0.417vw;
+  padding: 1.042vw;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.06);
 }
 
 .message-list {
@@ -218,17 +218,17 @@ onMounted(() => {
 }
 
 .pagination {
-  margin-top: 20px;
+  margin-top: 1.042vw;
   display: flex;
   justify-content: flex-end;
 }
 
 .message-detail {
-  padding: 10px 0;
+  padding: 0.521vw 0;
 }
 
 .detail-item {
-  margin-bottom: 15px;
+  margin-bottom: 0.781vw;
   display: flex;
   align-items: flex-start;
 }
@@ -240,8 +240,9 @@ onMounted(() => {
 .label {
   font-weight: 600;
   color: #606266;
-  width: 100px;
+  width: 8vw;
   flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .value {
@@ -258,18 +259,18 @@ onMounted(() => {
 
 .button-group {
     display: flex;
-    gap: 8px;
+    gap: 0.417vw;
     align-items: center;
   }
 
   /* 响应式设计 */
 @media (max-width: 768px) {
   .message-management {
-    padding: 10px;
+    padding: 0.521vw;
   }
   
   .content-wrapper {
-    padding: 15px;
+    padding: 0.781vw;
   }
   
   .detail-item {
@@ -278,7 +279,7 @@ onMounted(() => {
   
   .label {
     width: auto;
-    margin-bottom: 5px;
+    margin-bottom: 0.26vw;
   }
 }
 </style>

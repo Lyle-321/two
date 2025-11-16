@@ -1,7 +1,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
-import { getUserList } from '@/api/User.js'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getUserList, deleteUserById } from '@/api/User.js'
 
 // 响应式数据
 const searchText = ref('')
@@ -22,16 +22,16 @@ const loadUserList = async () => {
       pageNum: currentPage.value,
       pageSize: pageSize.value
     }
-    
+
     // 如果有搜索文本，添加到参数中
     if (searchText.value.trim()) {
       params.username = searchText.value.trim()
     }
-    
-    const response = await getUserList(params)
+
+    const response = await getUserList({ ...params, role: 'USER' })
     console.log('获取用户列表响应:', response)
     if (response.code === '200' && response.data) {
-      tableData.value = response.data.records || []
+      tableData.value = response.data.records.filter(item => item.role === 'USER') || []
       total.value = response.data.total || 0
     } else {
       ElMessage.error('获取用户列表失败')
@@ -69,9 +69,24 @@ const handleView = (row) => {
 }
 
 // 删除用户
-const handleDelete = (row) => {
-  ElMessage.warning(`删除用户: ${row.username}`)
-  // 这里可以添加删除用户的逻辑
+const handleDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确认删除用户 ${row.username} 吗？`, '提示', { type: 'warning' })
+    loading.value = true
+    const res = await deleteUserById(row.id)
+    if (res && res.code === '200') {
+      ElMessage.success('删除成功')
+      if (tableData.value.length === 1 && currentPage.value > 1) {
+        currentPage.value -= 1
+      }
+      await loadUserList()
+    } else {
+      ElMessage.error(res?.msg || '删除失败')
+    }
+  } catch (e) {
+  } finally {
+    loading.value = false
+  }
 }
 
 // 初始加载
@@ -87,7 +102,7 @@ onMounted(() => {
     <div class="top">
       <div class="showcard-1">
         <div class="pc-1">
-          <img src="@/assets/adminimg/peop.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/peop.svg" style="width: 3.333vw; height: 3.333vw" alt="图标" />
         </div>
         <div class="con">
           <span class="card-num">12345</span>
@@ -96,7 +111,7 @@ onMounted(() => {
       </div>
       <div class="showcard-2">
         <div class="pc-2">
-          <img src="@/assets/adminimg/book.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/book.svg" style="width: 3.333vw; height: 3.333vw" alt="图标" />
         </div>
         <div class="con">
           <span class="card-num card-num-2">67890</span>
@@ -105,7 +120,7 @@ onMounted(() => {
       </div>
       <div class="showcard-3">
         <div class="pc-3">
-          <img src="@/assets/adminimg/goods.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/goods.svg" style="width: 3.333vw; height: 3.333vw" alt="图标" />
         </div>
         <div class="con">
           <span class="card-num card-num-3">54321</span>
@@ -113,30 +128,33 @@ onMounted(() => {
         </div>
       </div>
     </div>
-    
+
     <!-- 下面部分：搜索区域 -->
     <div class="search-section">
-      <el-input v-model="searchText" placeholder="请输入用户名或ID搜索" style="width: 300px; margin-right: 15px;">
+      <el-input v-model="searchText" placeholder="请输入用户名或ID搜索" style="width: 15.625vw; margin-right: 0.781vw;">
         <template #append>
           <el-button @click="handleSearch" type="primary">查找</el-button>
         </template>
       </el-input>
     </div>
-    
+
     <!-- 表单区域：用户表格 -->
-    <div class="user-list" style="padding: 10px;">
+    <div class="user-list">
       <!-- 用户列表 -->
-      <el-table 
-        :data="tableData" 
-        border 
-        fit 
+      <el-table
+        :data="tableData"
+        border
+        fit
         style="width: 100%;"
         v-loading="loading"
+        table-layout="auto"
       >
         <el-table-column type="index" label="序号" width="80" />
-        <el-table-column prop="username" label="用户名" width="180" />
-        <el-table-column prop="email" label="邮箱" min-width="200" />
-        <el-table-column label="操作" width="180" align="center">
+        <el-table-column prop="username" label="用户名" class-name="col-username" />
+        <el-table-column prop="nickname" label="昵称" class-name="col-nickname" />
+        <el-table-column prop="email" label="邮箱" class-name="col-email" />
+        <el-table-column prop="phone" label="手机号" class-name="col-phone" />
+        <el-table-column label="操作" align="center" class-name="col-actions">
           <template #default="scope">
             <div style="display: flex; justify-content: center; gap: 10px;">
               <el-button type="primary" @click="handleView(scope.row)">查看</el-button>
@@ -145,9 +163,9 @@ onMounted(() => {
           </template>
         </el-table-column>
       </el-table>
-      
+
       <!-- 分页组件 -->
-      <div class="pagination-container" style="margin-top: 20px; display: flex; justify-content: flex-end;">
+      <div class="pagination-container" style="margin-top: 1.042vw; display: flex; justify-content: flex-end;">
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
@@ -164,33 +182,33 @@ onMounted(() => {
 
 <style scoped>
 .user-admin-container {
-  padding: 20px;
+  padding: 1.042vw;
 }
 
 .user-admin-container h2 {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
   color: #333;
 }
 
 /* 卡片样式 */
 .top {
   display: flex;
-  gap: 20px;
-  margin-bottom: 30px;
+  gap: 1.042vw;
+  margin-bottom: 1.563vw;
 }
 
 .showcard-1, .showcard-2, .showcard-3 {
   flex: 1;
   background-color: #fff;
-  border-radius: 8px;
-  padding: 20px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  border-radius: 0.417vw;
+  padding: 1.042vw;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
   display: flex;
   align-items: center;
 }
 
 .pc-1, .pc-2, .pc-3 {
-  margin-right: 15px;
+  margin-right: 0.781vw;
 }
 
 .con {
@@ -198,11 +216,11 @@ onMounted(() => {
 }
 
 .card-num {
-  font-size: 24px;
+  font-size: 1.25vw;
   font-weight: bold;
   color: #409eff;
   display: block;
-  margin-bottom: 5px;
+  margin-bottom: 0.26vw;
 }
 
 .card-num-2 {
@@ -221,10 +239,10 @@ onMounted(() => {
 /* 搜索区域样式 */
 .search-section {
   background-color: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  padding: 1.042vw;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.042vw;
   display: flex;
   align-items: center;
 }
@@ -232,8 +250,31 @@ onMounted(() => {
 /* 用户列表样式 */
 .user-list {
   background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.042vw;
+  padding: 1.042vw;
+}
+
+.user-list :deep(.el-table) {
+  font-size: 0.938vw;
+}
+.user-list :deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-word;
+}
+.user-list :deep(th.col-username),
+.user-list :deep(td.col-username) { width: 12vw; }
+.user-list :deep(th.col-nickname),
+.user-list :deep(td.col-nickname) { width: 12vw; }
+.user-list :deep(th.col-email),
+.user-list :deep(td.col-email) { width: 18vw; }
+.user-list :deep(th.col-phone),
+.user-list :deep(td.col-phone) { width: 12vw; }
+.user-list :deep(th.col-actions),
+.user-list :deep(td.col-actions) { width: 12vw; }
+.user-list :deep(.el-table__header-wrapper),
+.user-list :deep(.el-table__body-wrapper) {
+  overflow-x: auto;
 }
 </style>

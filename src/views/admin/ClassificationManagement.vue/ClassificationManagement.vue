@@ -191,10 +191,10 @@ const onEditChannel = (row) => {
     
     <!-- 下面盒子：分类表单 -->
     <div class="table-box" >
-      <el-table :data="categoryList.records ? [...categoryList.records].reverse() : []"  style="width: 100%" fit>
-        <el-table-column prop="id" label="分类ID" width="100" />
-        <el-table-column prop="name" label="分类名字" min-width="120" />
-        <el-table-column prop="brandId" label="分类品牌" min-width="120">
+      <el-table :data="categoryList.records ? [...categoryList.records].reverse() : []"  style="width: 100%" fit table-layout="auto">
+        <el-table-column prop="id" label="分类ID" class-name="col-id" />
+        <el-table-column prop="name" label="分类名字" class-name="col-name" />
+        <el-table-column prop="brandId" label="分类品牌" class-name="col-brand">
           <template #default="{ row }">
             <span v-if="row.brandId === 1 || row.brandId === '1'">王殿</span>
             <span v-else-if="row.brandId === 2 || row.brandId === '2'">百姓粽</span>
@@ -202,7 +202,7 @@ const onEditChannel = (row) => {
             <span v-else>{{ row.brandId || '-' }}</span>
           </template>
         </el-table-column>
-           <el-table-column label="操作" width="120" align="center">
+           <el-table-column label="操作" align="center" class-name="col-actions">
              <template #default="{row, $index}">
                <div class="action-buttons">
                  <el-button @click="onEditChannel(row, $index)"  class="action-btn">编辑</el-button>
@@ -219,7 +219,7 @@ const onEditChannel = (row) => {
     <el-dialog
       v-model="showAddDialog"
       :title="editingCategory ? '编辑分类' : '添加分类'"
-      width="500px"
+      width="26.042vw"
       @close="closeDialog"
     >
       <el-form :model="formData" label-width="100px">
@@ -258,76 +258,95 @@ const onEditChannel = (row) => {
 
 <style scoped>
 .classification-management {
-  padding: 20px;
+  padding: 1.042vw;
 }
 
 h1 {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
   color: #333;
 }
 
 /* 筛选盒子样式 */
 .filter-box {
   background: #fff;
-  padding: 20px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
+  padding: 1.042vw;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.208vw rgba(0, 0, 0, 0.1);
+  margin-bottom: 1.042vw;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 0.781vw;
 }
 
 .filter-section {
   display: flex;
-  gap: 15px;
+  gap: 0.781vw;
   align-items: center;
   flex-wrap: wrap;
 }
 
 .search-input {
-  width: 300px;
+  width: 15.625vw;
 }
 
 .brand-select {
-  width: 200px;
+  width: 10.417vw;
 }
 
 /* 表格盒子样式 */
 .table-box {
   background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  padding: 15px;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.208vw rgba(0, 0, 0, 0.1);
+  padding: 0.781vw;
   box-sizing: border-box;
   overflow-x: auto; /* 添加水平滚动条 */
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
+
+.table-box :deep(.el-table__header-wrapper),
+.table-box :deep(.el-table__body-wrapper) {
+  overflow-x: auto;
+}
+
+.table-box :deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+.table-box :deep(th.col-id),
+.table-box :deep(td.col-id) { width: 8vw; }
+.table-box :deep(th.col-name),
+.table-box :deep(td.col-name) { width: 28vw; }
+.table-box :deep(th.col-brand),
+.table-box :deep(td.col-brand) { width: 26vw; }
+.table-box :deep(th.col-actions),
+.table-box :deep(td.col-actions) { width: 12vw; }
 
 /* 分页部分样式 */
 .pagination-section {
-  margin-top: 20px;
-  padding: 0 20px 20px;
+  margin-top: 1.042vw;
+  padding: 0 1.042vw 1.042vw;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
   .classification-management {
-    padding: 10px;
+    padding: 0.521vw;
   }
   
   .filter-box {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 0.521vw;
   }
   
   .filter-section {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 0.521vw;
   }
   
   .search-input,
@@ -336,18 +355,18 @@ h1 {
   }
   
   .pagination-section {
-    padding: 0 10px 15px;
+    padding: 0 0.521vw 0.781vw;
   }
 }
 
 /* 操作按钮容器样式 */
 .action-buttons {
   display: flex;
-  gap: 8px;
+  gap: 0.417vw;
   justify-content: center;
 }
 
 :deep(.action-btn) {
-  padding: 0 12px;
+  padding: 0 0.625vw;
 }
 </style>

@@ -244,33 +244,34 @@ onMounted(() => {
         border
         stripe
         highlight-current-row
+        table-layout="auto"
       >
-        <el-table-column prop="id" label="ID" width="80" align="center"></el-table-column>
-        <el-table-column prop="title" label="文章名字" min-width="200">
+        <el-table-column prop="id" label="ID" align="center" class-name="col-id"></el-table-column>
+        <el-table-column prop="title" label="文章名字" class-name="col-title">
           <template #default="scope">
             <span class="article-title" :title="scope.row.title">{{ scope.row.title }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="文章品牌" width="120" align="center">
+        <el-table-column label="文章品牌" align="center" class-name="col-brand">
           <template #default="scope">
             {{ getBrandNameByBrandId(scope.row.brandId) || scope.row.brandName || '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="articleCategoryName" label="文章分类" width="120" align="center"></el-table-column>
-        <el-table-column label="查看人数" width="100" align="center">
+        <el-table-column prop="articleCategoryName" label="文章分类" align="center" class-name="col-category"></el-table-column>
+        <el-table-column label="查看人数" align="center" class-name="col-views">
           <template #default="scope">
             {{ scope.row.viewCount || 0 }}
           </template>
         </el-table-column>
-        <el-table-column prop="publishStatus" label="发布状态" width="120" align="center">
+        <el-table-column prop="publishStatus" label="发布状态" align="center" class-name="col-status">
           <template #default="scope">
             <span :class="['status-tag', scope.row.publishStatus === 1 ? 'status-published' : 'status-draft']">
               {{ scope.row.publishStatus === 1 ? '已发布' : '草稿' }}
             </span>
           </template>
         </el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="150" align="center"></el-table-column>
-        <el-table-column label="操作" width="150" align="center">
+        <el-table-column prop="createdAt" label="创建时间" align="center" class-name="col-created"></el-table-column>
+        <el-table-column label="操作" align="center" class-name="col-actions">
           <template #default="scope">
             <el-button size="small" @click="handleEdit(scope.row)" type="primary" plain>
               <Edit /> 编辑
@@ -308,20 +309,20 @@ onMounted(() => {
 }
 
 .article-admin-container {
-  padding: 20px;
+  padding: 1.042vw;
   background-color: #f5f7fa;
   min-height: 100vh;
 }
 
 /* 头部样式 */
 .header-section {
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 2px solid #e4e7ed;
+  margin-bottom: 1.25vw;
+  padding-bottom: 0.833vw;
+  border-bottom: 0.104vw solid #e4e7ed;
 }
 
 .header-section h1 {
-  font-size: 28px;
+  font-size: 1.458vw;
   font-weight: 600;
   margin: 0;
   color: #303133;
@@ -331,10 +332,10 @@ onMounted(() => {
 /* 筛选区域样式 */
 .filter-section {
   background-color: #fff;
-  padding: 24px;
-  border-radius: 8px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.25vw;
+  border-radius: 0.417vw;
+  margin-bottom: 1.25vw;
+  box-shadow: 0 0.104vw 0.625vw 0 rgba(0, 0, 0, 0.1);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -342,13 +343,13 @@ onMounted(() => {
 }
 
 .filter-section:hover {
-  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0.208vw 0.833vw 0 rgba(0, 0, 0, 0.15);
 }
 
 .filter-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 0.833vw;
   flex-wrap: wrap;
 }
 
@@ -358,46 +359,73 @@ onMounted(() => {
 }
 
 .filter-item {
-  width: 200px;
+  width: 10.417vw;
 }
 
 .search-input {
-  width: 300px;
+  width: 15.625vw;
 }
 
 /* 表格区域样式 */
 .table-section {
   background-color: #fff;
-  padding: 24px;
-  border-radius: 8px;
-  margin-bottom: 24px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.25vw;
+  border-radius: 0.417vw;
+  margin-bottom: 1.25vw;
+  box-shadow: 0 0.104vw 0.625vw 0 rgba(0, 0, 0, 0.1);
   transition: box-shadow 0.3s ease;
 }
 
 .table-section:hover {
-  box-shadow: 0 4px 16px 0 rgba(0, 0, 0, 0.15);
+  box-shadow: 0 0.208vw 0.833vw 0 rgba(0, 0, 0, 0.15);
 }
 
 /* 表格样式优化 */
 :deep(.el-table) {
-  border-radius: 8px;
+  border-radius: 0.417vw;
   overflow: hidden;
+}
+
+:deep(.el-table__header-wrapper),
+:deep(.el-table__body-wrapper) {
+  overflow-x: auto;
 }
 
 :deep(.el-table__header-wrapper th) {
   background-color: #fafafa;
   font-weight: 600;
   color: #303133;
-  font-size: 14px;
-  height: 50px;
+  font-size: 0.729vw;
+  height: 2.604vw;
 }
 
 :deep(.el-table__body-wrapper td) {
-  font-size: 14px;
-  height: 48px;
+  font-size: 0.729vw;
+  height: 2.5vw;
   transition: background-color 0.2s ease;
 }
+
+:deep(.el-table .cell) {
+  white-space: normal;
+  word-break: break-word;
+}
+
+:deep(th.col-id),
+:deep(td.col-id) { width: 6vw; }
+:deep(th.col-title),
+:deep(td.col-title) { width: 16vw; }
+:deep(th.col-brand),
+:deep(td.col-brand) { width: 10vw; }
+:deep(th.col-category),
+:deep(td.col-category) { width: 12vw; }
+:deep(th.col-views),
+:deep(td.col-views) { width: 8vw; }
+:deep(th.col-status),
+:deep(td.col-status) { width: 10vw; }
+:deep(th.col-created),
+:deep(td.col-created) { width: 14vw; }
+:deep(th.col-actions),
+:deep(td.col-actions) { width: 14vw; }
 
 :deep(.el-table__row:hover > td) {
   background-color: #f5f7fa !important;
@@ -422,9 +450,9 @@ onMounted(() => {
 
 /* 状态标签样式 */
 .status-tag {
-  padding: 4px 12px;
-  border-radius: 4px;
-  font-size: 12px;
+  padding: 0.208vw 0.625vw;
+  border-radius: 0.208vw;
+  font-size: 0.625vw;
   font-weight: 500;
   transition: all 0.3s ease;
 }
@@ -432,7 +460,7 @@ onMounted(() => {
 .status-published {
   background-color: #f0f9ff;
   color: #0094ff;
-  border: 1px solid #0094ff;
+  border: 0.052vw solid #0094ff;
 }
 
 .status-published:hover {
@@ -443,7 +471,7 @@ onMounted(() => {
 .status-draft {
   background-color: #fff7e6;
   color: #ff9900;
-  border: 1px solid #ff9900;
+  border: 0.052vw solid #ff9900;
 }
 
 .status-draft:hover {
@@ -455,9 +483,9 @@ onMounted(() => {
 .pagination-section {
   display: flex;
   justify-content: flex-end;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid #ebeef5;
+  margin-top: 1.25vw;
+  padding-top: 1.042vw;
+  border-top: 0.052vw solid #ebeef5;
 }
 
 /* 按钮样式优化 */
@@ -470,37 +498,37 @@ onMounted(() => {
 }
 
 :deep(.el-button--primary:hover) {
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+  box-shadow: 0 0.104vw 0.417vw rgba(64, 158, 255, 0.3);
 }
 
 :deep(.el-button--danger:hover) {
-  box-shadow: 0 2px 8px rgba(245, 108, 108, 0.3);
+  box-shadow: 0 0.104vw 0.417vw rgba(245, 108, 108, 0.3);
 }
 
 /* 表单样式优化 */
 :deep(.el-dialog) {
-  border-radius: 8px;
+  border-radius: 0.417vw;
   overflow: hidden;
 }
 
 :deep(.el-dialog__header) {
   background-color: #fafafa;
-  border-bottom: 1px solid #ebeef5;
-  padding: 20px 24px;
+  border-bottom: 0.052vw solid #ebeef5;
+  padding: 1.042vw 1.25vw;
 }
 
 :deep(.el-dialog__title) {
-  font-size: 18px;
+  font-size: 0.938vw;
   font-weight: 600;
   color: #303133;
 }
 
 :deep(.el-dialog__body) {
-  padding: 24px;
+  padding: 1.25vw;
 }
 
 :deep(.el-form-item) {
-  margin-bottom: 20px;
+  margin-bottom: 1.042vw;
 }
 
 :deep(.el-form-item__label) {
@@ -521,28 +549,28 @@ onMounted(() => {
 :deep(.el-input__inner:focus),
 :deep(.el-select__wrapper.is-focus) {
   border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
+  box-shadow: 0 0 0 0.104vw rgba(64, 158, 255, 0.1);
 }
 
 /* 响应式设计 */
 @media screen and (max-width: 1200px) {
   .filter-item {
-    width: 180px;
+    width: 9.375vw;
   }
   
   .search-input {
-    width: 250px;
+    width: 13.021vw;
   }
 }
 
 @media screen and (max-width: 992px) {
   .article-admin-container {
-    padding: 16px;
+    padding: 0.833vw;
   }
   
   .filter-section {
     flex-direction: column;
-    gap: 16px;
+    gap: 0.833vw;
     align-items: stretch;
   }
   
@@ -556,7 +584,7 @@ onMounted(() => {
   
   .filter-item,
   .search-input {
-    width: 200px;
+    width: 10.417vw;
   }
 }
 
@@ -572,7 +600,7 @@ onMounted(() => {
   }
   
   .header-section h1 {
-    font-size: 24px;
+    font-size: 1.25vw;
   }
   
   :deep(.el-dialog) {
@@ -588,7 +616,7 @@ onMounted(() => {
 
 /* 消息提示样式 */
 :deep(.el-message) {
-  min-width: 300px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 15.625vw;
+  box-shadow: 0 0.208vw 0.625vw rgba(0, 0, 0, 0.15);
 }
 </style>

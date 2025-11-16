@@ -137,7 +137,7 @@ const handleResize = () => {
     <div class="top">
       <div class="showcard-1">
         <div class="pc-1">
-          <img src="@/assets/adminimg/peop.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/peop.svg" style="width: 3.333vw; height: 3.333vw; display:block;" alt="图标" loading="lazy" decoding="async" fetchpriority="low" />
         </div>
         <div class="con">
           <span class="card-num">6666666</span>
@@ -146,7 +146,7 @@ const handleResize = () => {
       </div>
       <div class="showcard-2">
         <div class="pc-2">
-          <img src="@/assets/adminimg/goods.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/goods.svg" style="width: 3.333vw; height: 3.333vw; display:block;" alt="图标" loading="lazy" decoding="async" fetchpriority="low" />
         </div>
         <div class="con">
           <span class="card-num card-num-2">8888888</span>
@@ -155,7 +155,7 @@ const handleResize = () => {
       </div>
       <div class="showcard-3">
         <div class="pc-3">
-          <img src="@/assets/adminimg/book.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/book.svg" style="width: 3.333vw; height: 3.333vw; display:block;" alt="图标" loading="lazy" decoding="async" fetchpriority="low" />
         </div>
         <div class="con">
           <span class="card-num card-num-3">9999999</span>
@@ -164,7 +164,7 @@ const handleResize = () => {
       </div>
       <div class="showcard-4">
         <div class="pc-4">
-          <img src="@/assets/adminimg/peop.svg" style="width: 4rem; height: 4rem" alt="图标" />
+          <img src="@/assets/adminimg/peop.svg" style="width: 3.333vw; height: 3.333vw; display:block;" alt="图标" loading="lazy" decoding="async" fetchpriority="low" />
         </div>
         <div class="con">
           <span class="card-num card-num-4">7777777</span>
@@ -188,16 +188,16 @@ const handleResize = () => {
 </template>
 <style scoped>
 .admin-home {
-  padding: 20px;
+  padding: 1.042vw;
   /* background-color: #b61313; */
 }
 .top {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 0 1.042vw;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 0.781vw;
 }
 
 /* 响应式布局 */
@@ -245,12 +245,12 @@ const handleResize = () => {
 .showcard-3,
 .showcard-4 {
   display: flex;
-  width: calc(25% - 15px);
-  min-width: 260px;
-  height: 100px;
+  width: calc(25% - 0.781vw);
+  min-width: 13.542vw;
+  height: 5.208vw;
   background-color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border-radius: 8px;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
+  border-radius: 0.417vw;
   /* transition:
     transform 0.3s ease,
     box-shadow 0.3s ease; */
@@ -260,9 +260,9 @@ const handleResize = () => {
 .pc-2,
 .pc-3,
 .pc-4 {
-  width: 100px;
-  height: 100px;
-  padding: 1rem;
+  width: 5.208vw;
+  height: 5.208vw;
+  padding: 0.833vw;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -292,7 +292,7 @@ const handleResize = () => {
 }
 
 .card-num {
-  font-size: 2rem;
+  font-size: 1.667vw;
   font-weight: bold;
   text-align: center;
 }
@@ -311,7 +311,7 @@ const handleResize = () => {
 
 .con p {
   text-align: center;
-  margin: 0.5rem 0 0 0;
+  margin: 0.417vw 0 0 0;
 }
 
 /* 第二行 */
@@ -319,58 +319,58 @@ const handleResize = () => {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  padding: 20px;
+  padding: 1.042vw;
   flex-wrap: wrap;
-  gap: 15px;
+  gap: 0.781vw;
 }
 
 /* 图表容器样式 */
 .chart-container {
   background-color: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  border-radius: 8px;
-  padding: 15px;
+  box-shadow: 0 0.104vw 0.417vw rgba(0, 0, 0, 0.1);
+  border-radius: 0.417vw;
+  padding: 0.781vw;
 }
 
 .chart-container h3 {
-  margin: 0 0 15px 0;
+  margin: 0 0 0.781vw 0;
   color: #333;
-  font-size: 1.1rem;
+  font-size: 0.917vw;
   font-weight: 600;
 }
 
 /* 折线图容器 - 更大的尺寸 */
 .line-chart-container {
-  width: calc(65% - 10px);
-  min-height: 450px;
+  width: calc(65% - 0.521vw);
+  min-height: 23.438vw;
 }
 
 /* 折线图内容区域 */
 .line-chart {
   width: 100%;
-  height: 400px;
+  height: 20.833vw;
 }
 
 /* 饼图容器 - 保持较小的尺寸 */
 .pie-chart-container {
-  width: calc(35% - 10px);
-  min-height: 350px;
+  width: calc(35% - 0.521vw);
+  min-height: 18.229vw;
 }
 
 /* ECharts容器样式 */
 .echarts-container {
   width: 100%;
-  height: 350px;
+  height: 18.229vw;
 }
 
 .piechart-placeholder {
   width: 100%;
-  height: 300px;
+  height: 15.625vw;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: #f9f9f9;
-  border-radius: 4px;
+  border-radius: 0.208vw;
   color: #999;
 }
 </style>

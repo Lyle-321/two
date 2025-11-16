@@ -1,6 +1,9 @@
 <script setup>
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
+import { useUserStore } from '@/stores/modules/user.js'
+import { addMessage } from '@/api/messages.js'
 
 // 表单数据 - 只保留内容字段
 const formData = reactive({
@@ -17,28 +20,59 @@ const rules = {
 
 // 表单引用
 const formRef = ref(null)
+const router = useRouter()
+const userStore = useUserStore()
+const loginDialogVisible = ref(false)
+const confirmLogin = () => {
+  loginDialogVisible.value = false
+  router.push({ name: 'userlogin', query: { redirect: router.currentRoute.value.fullPath } })
+}
+const handleSubmitClick = () => {
+  const rawToken = userStore.getToken() || localStorage.getItem('token')
+  const token = typeof rawToken === 'string' ? rawToken.trim() : ''
+  const authed = token !== '' && token !== 'undefined' && token !== 'null'
+  if (!authed) {
+    loginDialogVisible.value = true
+    return
+  }
+  submitForm()
+}
 
 // 提交表单
-const submitForm = () => {
-  formRef.value.validate((valid) => {
-    if (valid) {
-      // 模拟提交数据
-      setTimeout(() => {
-        ElMessage({
-          message: '留言提交成功，感谢您的反馈！',
-          type: 'success',
-        })
-        // 重置表单
-        formRef.value.resetFields()
-      }, 1000)
+const submitForm = async () => {
+  const valid = await formRef.value.validate()
+  if (!valid) {
+    ElMessage({ message: '请完善表单信息', type: 'warning' })
+    return
+  }
+  const storeUser = userStore.getUser ? userStore.getUser() : userStore.user
+  let userId = storeUser?.id || null
+  if (!userId) {
+    try {
+      const ls = localStorage.getItem('user')
+      if (ls) {
+        const data = JSON.parse(ls)
+        userId = data?.user?.id || data?.id || null
+      }
+    } catch {}
+  }
+  if (!userId) {
+    ElMessage({ message: '用户信息缺失，请重新登录', type: 'error' })
+    loginDialogVisible.value = true
+    return
+  }
+  const payload = { userId, content: formData.content.trim() }
+  try {
+    const res = await addMessage(payload)
+    if (res && res.code === '200') {
+      ElMessage({ message: '留言提交成功，感谢您的反馈！', type: 'success' })
+      formRef.value.resetFields()
     } else {
-      ElMessage({
-        message: '请完善表单信息',
-        type: 'warning',
-      })
-      return false
+      ElMessage({ message: res?.msg || '提交失败，请稍后重试', type: 'error' })
     }
-  })
+  } catch (e) {
+    ElMessage({ message: '提交失败，请稍后重试', type: 'error' })
+  }
 }
 </script>
 
@@ -90,10 +124,18 @@ const submitForm = () => {
 
             <!-- 操作按钮 -->
             <el-form-item>
-              <el-button type="primary" @click="submitForm" class="submit-button">提交留言</el-button>
+              <el-button type="primary" @click="handleSubmitClick" class="submit-button">提交留言</el-button>
             </el-form-item>
           </el-form>
         </div>
+
+        <el-dialog v-model="loginDialogVisible" title="提示" width="360px">
+          <span>请先登录</span>
+          <template #footer>
+            <el-button @click="loginDialogVisible = false">取消</el-button>
+            <el-button type="primary" @click="confirmLogin">确定</el-button>
+          </template>
+        </el-dialog>
 
 
         <!-- 地址信息 -->

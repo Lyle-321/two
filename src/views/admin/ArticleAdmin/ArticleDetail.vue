@@ -285,7 +285,7 @@ onUnmounted(() => {
             <Toolbar
               :editor="editorInstance"
               :defaultConfig="toolbarConfig"
-              style="border-bottom: 1px solid #ccc"
+              style="border-bottom: 0.052vw solid #ccc"
             />
             <!-- 编辑器 -->
             <Editor
@@ -293,7 +293,7 @@ onUnmounted(() => {
               ref="editorRef"
               :defaultConfig="editorConfig"
               :mode="'default'"
-              style="height: 400px; overflow-y: hidden;"
+              style="height: 20.833vw; overflow-y: hidden;"
               @onCreated="handleEditorCreated"
               @onChange="handleEditorChange"
               @onDestroyed="handleEditorDestroyed"
@@ -323,15 +323,15 @@ onUnmounted(() => {
 
 <style scoped>
 .article-detail-container {
-  padding: 20px;
+  padding: 1.042vw;
   background-color: #f5f7fa;
   min-height: 100vh;
 }
 
 .header-section {
-  margin-bottom: 24px;
-  padding-bottom: 16px;
-  border-bottom: 2px solid #e4e7ed;
+  margin-bottom: 1.25vw;
+  padding-bottom: 0.833vw;
+  border-bottom: 0.104vw solid #e4e7ed;
 }
 
 .header-section .header-content {
@@ -341,7 +341,7 @@ onUnmounted(() => {
 }
 
 .header-section h1 {
-  font-size: 28px;
+  font-size: 1.458vw;
   font-weight: 600;
   margin: 0;
   color: #303133;
@@ -351,19 +351,19 @@ onUnmounted(() => {
 .back-button {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 0.208vw;
 }
 
 .form-section {
   background-color: #fff;
-  padding: 24px;
-  border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  padding: 1.25vw;
+  border-radius: 0.417vw;
+  box-shadow: 0 0.104vw 0.625vw 0 rgba(0, 0, 0, 0.1);
 }
 
 /* 表单样式优化 */
 :deep(.el-form-item) {
-  margin-bottom: 24px;
+  margin-bottom: 1.25vw;
 }
 
 :deep(.el-form-item__label) {
@@ -384,19 +384,19 @@ onUnmounted(() => {
 :deep(.el-input__inner:focus),
 :deep(.el-select__wrapper.is-focus) {
   border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.1);
+  box-shadow: 0 0 0 0.104vw rgba(64, 158, 255, 0.1);
 }
 
 /* 文本域高度设置 */
 :deep(.el-textarea__inner) {
-  min-height: 240px;
+  min-height: 12.5vw;
   resize: vertical;
 }
 
 /* 文本提示样式 */
 .text-tips {
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: 0.417vw;
+  font-size: 0.625vw;
   color: #909399;
   font-style: italic;
 }
@@ -411,26 +411,26 @@ onUnmounted(() => {
 }
 
 :deep(.el-button--primary:hover) {
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
+  box-shadow: 0 0.104vw 0.417vw rgba(64, 158, 255, 0.3);
 }
 
 /* 响应式设计 */
 @media screen and (max-width: 768px) {
   .article-detail-container {
-    padding: 16px;
+    padding: 0.833vw;
   }
   
   .header-section h1 {
-    font-size: 24px;
+    font-size: 1.25vw;
   }
   
   .form-section {
-    padding: 16px;
+    padding: 0.833vw;
   }
   
   :deep(.el-form-item__label) {
-    width: 100px;
-    font-size: 14px;
+    width: 5.208vw;
+    font-size: 0.729vw;
   }
 }
 
@@ -441,7 +441,7 @@ onUnmounted(() => {
 
 /* 消息提示样式 */
 :deep(.el-message) {
-  min-width: 300px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  min-width: 15.625vw;
+  box-shadow: 0 0.208vw 0.625vw rgba(0, 0, 0, 0.15);
 }
 </style>
